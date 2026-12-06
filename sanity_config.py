@@ -153,7 +153,7 @@ PYTEST_MARKERS_BY_PRODUCT = {
         "regression": "NCP_REGRESSION_RUN",
 
         # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "NCP_CUSTOM_RUN_413IFC3"
+        "custom": "NCP_CUSTOM_RUN_413IFC3",
     },
     "SoC": {
         # Sanity suite marker
@@ -163,10 +163,10 @@ PYTEST_MARKERS_BY_PRODUCT = {
         "regression": "SOC_REGRESSION_RUN",
 
         #SOC NEW DEPLOYMENT
-        "new_deployments": "SOC_NEW_DEPLOYMENTS"
+        "new_deployments": "SOC_NEW_DEPLOYMENTS",
 
         # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "SOC_CUSTOM_RUN_413IFC3"
+        "custom": "SOC_CUSTOM_RUN_413IFC3",
     },
 }
 
