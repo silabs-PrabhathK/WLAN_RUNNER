@@ -27,7 +27,7 @@ RESOURCE_LAYOUT = {
 # Every setup listed here must also exist in EXECUTION_CONFIG.
 PRODUCT_SETUPS = {
     "NCP": ["8A", "9A", "23A", "23B"],
-    "SoC":["8B", "8C", "9B", "10A", "10C"],
+    "SoC":["8B", "8C", "9B", "10A", "10C", "SoC_Veriwave"],
 }
 
 # utf_wifi clone. {milestone} becomes milestone99 for a folder named M99.
@@ -117,6 +117,11 @@ EXECUTION_CONFIG = {
         "target_ip": "10.207.18.66",
         "harness": "harness_example_ncp_si917_sdk_23B.yaml"
     },
+    "SoC_Veriwave": {
+        "display_name": "SoC_Veriwave",
+        "target_ip": "10.208.71.251",
+        "harness": "harness_example_si917_sdk_SOC_veriwave.yaml"
+    },
 }
 
 # Names written into the milestone manifest folder.
@@ -156,6 +161,9 @@ PYTEST_MARKERS_BY_PRODUCT = {
 
         # Main closed-env regression marker
         "regression": "SOC_REGRESSION_RUN",
+
+        #SOC NEW DEPLOYMENT
+        "new_deployments": "SOC_NEW_DEPLOYMENTS"
 
         # Custom marker for rerun (a timestamp is appended per run)
         "custom": "SOC_CUSTOM_RUN_413IFC3"
@@ -1410,6 +1418,27 @@ REGRESSION_PLANS = {
             ],
         },
     },
+    "SoC_Veriwave": {
+    "new_deployments": {
+        "label": "SoC_new_deployments",
+        "marker": "new_deployments",
+        "default_manifest": "manifest_917_soc.yaml",
+        "plans": [
+            {
+                "name": "new_deployments",
+                "path": (
+                    "example_test_package/sqa_test_suites_wifi_sdk_3/"
+                    "wlan_standalone/functional"
+                ),
+            },
+            {
+                "name": "new_deployments_at_commands",
+                "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/at_wifi_sdk/test_at_commands_support_sdk.py::test_error_channel_14_scan_korea_c778460",
+                "use_marker": False,
+            },
+        ],
+    },
+},
 }
 
 # Values written into the milestone's utf_wifi\config\settings_defaults.env.
