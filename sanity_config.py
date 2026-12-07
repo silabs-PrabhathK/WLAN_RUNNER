@@ -120,7 +120,22 @@ EXECUTION_CONFIG = {
     "SoC_Veriwave": {
         "display_name": "SoC_Veriwave",
         "target_ip": "10.208.71.251",
-        "harness": "harness_example_si917_sdk_SOC_veriwave.yaml"
+        "harness": "harness_example_si917_sdk_SOC_veriwave.yaml",
+        # Built the same way as "harness" (from Resources\SoC, same
+        # preconditions). A plan selects it with "harness": <file name>.
+        "extra_harnesses": ["harness_example_si917_sdk_SOC_veriwave_at.yaml"],
+        # Test file -> harness. Whatever is run (sanity, regression, connectivity,
+        # custom, rerun), this file is launched on its own with that harness and
+        # the other tests of the run keep the setup harness. The marker and the
+        # manifest of the run are kept.
+        "path_harnesses": {
+            "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/"
+            "at_wifi_sdk/test_at_commands_support_sdk.py":
+                "harness_example_si917_sdk_SOC_veriwave_at.yaml",
+        },
+        # Files of Resources\SoC that must be in the milestone manifest folder
+        # (all .rps files there are copied; these are checked by name).
+        "manifest_files": ["at_commands_soc.rps"],
     },
 }
 
@@ -153,7 +168,7 @@ PYTEST_MARKERS_BY_PRODUCT = {
         "regression": "NCP_REGRESSION_RUN",
 
         # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "NCP_CUSTOM_RUN_413IFC3",
+        "custom": "NCP_CUSTOM_RUN_413IFC3"
     },
     "SoC": {
         # Sanity suite marker
@@ -162,11 +177,11 @@ PYTEST_MARKERS_BY_PRODUCT = {
         # Main closed-env regression marker
         "regression": "SOC_REGRESSION_RUN",
 
-        #SOC NEW DEPLOYMENT
+        # SoC new deployment cases
         "new_deployments": "SOC_NEW_DEPLOYMENTS",
 
         # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "SOC_CUSTOM_RUN_413IFC3",
+        "custom": "SOC_CUSTOM_RUN_413IFC3"
     },
 }
 
@@ -1419,26 +1434,21 @@ REGRESSION_PLANS = {
         },
     },
     "SoC_Veriwave": {
-    "new_deployments": {
-        "label": "SoC_new_deployments",
-        "marker": "new_deployments",
-        "default_manifest": "manifest_917_soc.yaml",
-        "plans": [
-            {
-                "name": "new_deployments",
-                "path": (
-                    "example_test_package/sqa_test_suites_wifi_sdk_3/"
-                    "wlan_standalone/functional"
-                ),
-            },
-            {
-                "name": "new_deployments_at_commands",
-                "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/at_wifi_sdk/test_at_commands_support_sdk.py::test_error_channel_14_scan_korea_c778460",
-                "use_marker": False,
-            },
-        ],
+        "new_deployments": {
+            "label": "SoC_new_deployments",
+            "marker": "new_deployments",
+            "default_manifest": "manifest_917_soc_SoC_Veriwave.yaml",
+            "plans": [
+                {
+                    "name": "new_deployments",
+                    "path": (
+                        "example_test_package/sqa_test_suites_wifi_sdk_3/"
+                        "wlan_standalone/functional"
+                    ),
+                },
+            ],
+        },
     },
-},
 }
 
 # Values written into the milestone's utf_wifi\config\settings_defaults.env.
@@ -1473,19 +1483,19 @@ TEST_AGENT_CONFIG = {
 ARTIFACTORY_CONFIG = {
 
     "sdk_build_num":
-        "22165301",
+        "221760099",
 
     "artifactory_url":
-        "https://artifactory.silabs.net/artifactory/iotwifi-sqa-reports/917/26Q4/WC_4_1_3_IFC1/4346A_NCP_GCC_CMAKE/",
+        "https://artifactory.silabs.net/artifactory/iotwifi-sqa-reports/917/26Q4/WC_4_2_0_CF/4346A_NCP_LLVM_LTO/",
 }
 
 BUILD_CONFIG = {
 
     "rps_filename": #latest FW
-        "/SiWG917-B.2.16.5.3.0.1.rps",
+        "/SiWG917-B.2.17.6.0.0.99.rps",
 
     "http_url": #Old FW
-        "/SiWG917-B.2.16.5.2.0.10.rps"
+        "/SiWG917-B.2.17.6.0.0.91.rps"
 }
 
 HARNESS_PRECONDITIONS = {
@@ -2116,11 +2126,11 @@ HARNESS_PRECONDITIONS = {
 
 BUILD_DETAILS = {
 
-    "firmware": "SiWG917-B.2.16.5.3.0.1.rps",
+    "firmware": "SiWG917-B.2.17.6.0.0.99.rps",
 
-    "build": "4.1.3_IFC1",
+    "build": "4.2.0_CF",
 
-    "compiler": "GCC",
+    "compiler": "LLVM_LTO",
 
     "stack": "917"
 }
@@ -2138,8 +2148,8 @@ BUILD_DETAILS = {
 # Firmware kept in Resources\SoC. The runner creates secure_<name>_<id>.rps
 # from these two files.
 SOC_BUILD_CONFIG = {
-    "rps_filename": "/SiWG917-B.2.17.6.0.0.83.rps",  # latest FW
-    "http_url": "/SiWG917-B.2.17.6.0.0.77.rps",      # old FW (OTA)
+    "rps_filename": "/SiWG917-B.2.17.6.0.0.99.rps",  # latest FW
+    "http_url": "/SiWG917-B.2.17.6.0.0.91.rps",      # old FW (OTA)
 }
 
 SOC_SECURE = {
@@ -2158,7 +2168,7 @@ SOC_SECURE = {
         "9B": "215",
         "10A": "671",
         "10C": "056",
-        "SoC_Veriwave" : "492",
+        "SoC_Veriwave": "492",
     },
 }
 

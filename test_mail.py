@@ -6,7 +6,7 @@ from datetime import datetime
 
 import win32com.client as win32
 
-from sanity_config import BUILD_DETAILS, EMAIL_SETTINGS, PROJECT
+from sanity_config import BUILD_DETAILS, EMAIL_SETTINGS, EXECUTION_CONFIG, PROJECT
 
 REPORTS_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Reports")
 
@@ -426,7 +426,26 @@ def counts_from_reports(report_files):
     }
 
 
-def send_latest_report(report_files, runtime=None, test_type=None, headline=None):
+def save_mail_html(html_body, results, folder):
+    """Write the mail body (HTML) to folder and return the file path."""
+    os.makedirs(folder, exist_ok=True)
+    stamp = datetime.now().strftime("%H%M%S")
+    base = str(results.get("run_id") or "").strip()
+    if not base:
+        base = f"{results.get('setup', 'run')}_{results.get('test_type', 'WLAN')}"
+    base = re.sub(r"[^A-Za-z0-9_.-]+", "_", base)
+    path = os.path.join(folder, f"{base}_mail_{stamp}.html")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(html_body)
+    return path
+
+
+def send_latest_report(report_files, runtime=None, test_type=None, headline=None,
+                       send=True, save_folder=None):
+    """Build the result mail. send=False only saves it (in save_folder).
+
+    With send=True the mail is sent; it is saved in save_folder when sending
+    fails, so the result is not lost."""
     if isinstance(report_files, str):
         report_files = [report_files]
     report_files = [
@@ -486,7 +505,20 @@ def send_latest_report(report_files, runtime=None, test_type=None, headline=None
     if "date" not in final_results or not final_results.get("date"):
         final_results["date"] = datetime.now().strftime("%d-%b-%Y")
     html_body = generate_html(final_results)
-    return send_mail(report_files, html_body, final_results)
+    if not send:
+        if not save_folder:
+            raise RuntimeError("No folder to save the mail HTML in")
+        return save_mail_html(html_body, final_results, save_folder)
+    try:
+        return send_mail(report_files, html_body, final_results)
+    except Exception:
+        if save_folder:
+            try:
+                path = save_mail_html(html_body, final_results, save_folder)
+                print(f"\nMail HTML saved : {path}")
+            except OSError:
+                pass
+        raise
 
 
 def get_html_report():
@@ -501,6 +533,13 @@ def get_html_report():
 
 
 def get_setup_from_harness(harness):
+    # Setups with a name that is not <number><letter> (SoC_Veriwave) are found
+    # by their harness file name in EXECUTION_CONFIG.
+    harness_file = os.path.basename(str(harness)).lower()
+    for setup, config in EXECUTION_CONFIG.items():
+        harnesses = [config.get("harness")] + list(config.get("extra_harnesses") or [])
+        if harness_file in [os.path.basename(str(name or "")).lower() for name in harnesses]:
+            return str(setup)
     match = re.search(r"sdk_([0-9]+[A-Z])", harness, re.IGNORECASE)
     if match:
         return match.group(1).upper()

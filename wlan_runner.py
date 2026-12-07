@@ -47,12 +47,13 @@ from sanity_config import (
 )
 from marker_cases import MARKER_CASES
 from product_common import output_folder
-from marker_updater import apply_markers, parse_case_lists, remove_marker
+from marker_updater import apply_markers, missing_case_ids, parse_case_lists, remove_marker
 from result_cases import case_ids_for_nodes, outcomes_from_reports
 from test_mail import (
     counts_from_reports,
     parse_report,
     pytest_counts,
+    save_mail_html,
     send_latest_report,
     status_from_counts,
     write_plain_summary,
@@ -76,6 +77,7 @@ CURRENT_CATEGORY_LABEL = None
 CURRENT_RUN_ID = None
 CURRENT_RUN_START = None
 CURRENT_TEST_NODE = None
+CURRENT_PLAN_HARNESS = None  # harness of the plan being run, when it has its own
 CURRENT_REPORT_SNAPSHOT = {}
 SCRIPT_STARTED_AT = None
 ENV_READY_KEY = None
@@ -83,6 +85,7 @@ COLOR_ENABLED = False
 CLONED_THIS_SESSION = set()
 CAMPAIGN = None  # {test node: final result info} while a campaign with auto-rerun is running
 STOP_MAIL_SENT = False  # True once a stopped campaign has already mailed its partial results
+SEND_MAIL = True  # asked at the start of each run; False = nothing is mailed, the mail HTML is saved in Reports\<run>
 
 REPORT_MTIME_SLACK_SECONDS = 5
 _UUID_PREFIX = re.compile(
@@ -710,16 +713,17 @@ def stamp_case_markers(milestone, jobs):
 
 
 def stamp_cloned_markers(milestone):
+    # Every case list of MARKER_CASES (sanity, regression, new_deployments, ...)
+    # is stamped with the marker of the same key in PYTEST_MARKERS_BY_PRODUCT.
     jobs = []
     for product, kinds in MARKER_CASES.items():
-        for kind in ("sanity", "regression"):
-            case_ids = kinds.get(kind) or []
+        for kind, case_ids in kinds.items():
             if case_ids:
                 jobs.append((f"{product} {kind}", case_ids, marker_text(kind, product)))
     if not jobs:
         return
     section("Markers")
-    say(f"  Adding NCP and SoC sanity and regression markers for {milestone}.", "cyan", log=True)
+    say(f"  Adding the NCP and SoC case markers for {milestone}.", "cyan", log=True)
     stamp_case_markers(milestone, jobs)
     CLONED_THIS_SESSION.add(milestone)
 
@@ -738,6 +742,46 @@ def offer_suite_marker(kind):
         say("  Existing markers were left as they are.", "dim")
         return
     stamp_case_markers(CURRENT_MILESTONE, [(f"{product} {kind}", case_ids, marker)])
+
+
+# Cases of the current run that the milestone's tests do not have:
+# [(label, marker, [case ids])]. Set at the start of a run, printed again at
+# the end of it.
+RUN_MISSING_CASES = []
+
+
+def print_missing_cases(when):
+    """Print the cases of this run that are not in the milestone's tests."""
+    if not RUN_MISSING_CASES:
+        return
+    section(f"Missing cases ({when})")
+    for label, marker, ids in RUN_MISSING_CASES:
+        if ids:
+            say(f"  {label} ({marker}): {len(ids)} not found in this milestone's tests, "
+                "so they do not run:", "yellow", log=True)
+            say("  " + ", ".join(ids), "yellow", log=True)
+        else:
+            say(f"  {label} ({marker}): all cases were found.", "green", log=True)
+
+
+def check_missing_cases(kinds):
+    """Read-only check of the listed cases of each marker kind against the
+    milestone's tests. Prints the result and keeps it for the end of the run."""
+    global RUN_MISSING_CASES
+    RUN_MISSING_CASES = []
+    directory = functional_tests_directory(CURRENT_MILESTONE)
+    lists = MARKER_CASES.get(CURRENT_PRODUCT) or {}
+    if not os.path.isdir(directory):
+        return
+    for kind in kinds:
+        case_ids = lists.get(kind)
+        if case_ids:
+            RUN_MISSING_CASES.append((
+                f"{CURRENT_PRODUCT} {kind}",
+                marker_text(kind),
+                missing_case_ids(directory, case_ids),
+            ))
+    print_missing_cases("start")
 
 
 def read_custom_case_ids():
@@ -970,6 +1014,15 @@ def collect_config_findings(products=()):
                 missing_preconditions.append(setup)
             if setup not in REGRESSION_PLANS:
                 missing_plans.append(setup)
+    for setup, config in EXECUTION_CONFIG.items():
+        allowed = {str(config.get("harness") or "")}
+        allowed.update(config.get("extra_harnesses") or [])
+        for file_path, file_harness in (config.get("path_harnesses") or {}).items():
+            if file_harness not in allowed:
+                errors.append(
+                    f"{setup} path_harnesses: {os.path.basename(file_path)} uses harness {file_harness}, "
+                    "which is not the setup harness or listed in its extra_harnesses."
+                )
     if placeholder:
         warnings.append("Harness file still needs a real name for: " + ", ".join(placeholder))
     if missing_preconditions:
@@ -998,6 +1051,15 @@ def collect_config_findings(products=()):
                 if name in seen:
                     warnings.append(f"{setup} / {key} lists {name} more than once.")
                 seen.add(name)
+                plan_harness = str(plan.get("harness") or (category or {}).get("harness") or "").strip()
+                if plan_harness:
+                    allowed = {str(EXECUTION_CONFIG[setup].get("harness") or "")}
+                    allowed.update(EXECUTION_CONFIG[setup].get("extra_harnesses") or [])
+                    if plan_harness not in allowed:
+                        errors.append(
+                            f"{setup} / {key} / {name} uses harness {plan_harness}, which is not the "
+                            "setup harness or listed in its extra_harnesses."
+                        )
 
     if not str(CONNECTIVITY_CONFIG.get("path") or "").strip():
         errors.append("CONNECTIVITY_CONFIG path is empty.")
@@ -1119,10 +1181,11 @@ def build_pytest_command(path, marker=None, extra_args=None):
     return " ".join(part for part in parts if part)
 
 
-def build_launch_command(setup, pytest_command, manifest):
+def build_launch_command(setup, pytest_command, manifest, harness=None):
     setup_config = EXECUTION_CONFIG[setup]
     target_ip = setup_config["target_ip"]
-    harness = setup_config["harness"]
+    # A plan can name its own harness (plan "harness"), else the setup harness.
+    harness = os.path.basename(str(harness or "")) or setup_config["harness"]
     manifest_name = os.path.basename(str(manifest))
     command = pytest_command.strip()
     if "--manifest" not in command:
@@ -1179,6 +1242,7 @@ def materialize_plan(category, plan):
         "marker": resolve_marker(category, plan),
         "extra_args": plan.get("extra_args") or (category or {}).get("extra_args"),
         "manifest": resolve_manifest(category, plan),
+        "harness": plan.get("harness") or (category or {}).get("harness"),
     }
 
 
@@ -1188,7 +1252,7 @@ def launch_command_for(setup, plan):
         plan.get("marker"),
         plan.get("extra_args"),
     )
-    return build_launch_command(setup, pytest_command, plan["manifest"])
+    return build_launch_command(setup, pytest_command, plan["manifest"], plan.get("harness"))
 
 
 def resolve_executor():
@@ -1313,7 +1377,9 @@ def report_belongs_to_current_run(report_file):
             return False
 
     expected_harness = ""
-    if CURRENT_SETUP in EXECUTION_CONFIG:
+    if CURRENT_PLAN_HARNESS:
+        expected_harness = os.path.basename(str(CURRENT_PLAN_HARNESS)).lower()
+    elif CURRENT_SETUP in EXECUTION_CONFIG:
         expected_harness = os.path.basename(
             str(EXECUTION_CONFIG[CURRENT_SETUP].get("harness", ""))
         ).lower()
@@ -1656,17 +1722,23 @@ def send_result_mail(summary, attachments, destination=None):
     if not attachments and not regression and not summary.get("incomplete"):
         say("No pytest HTML report was found to mail.", "red", log=True)
         return
+    save_folder = destination or os.path.join(REPORTS_FOLDER, CURRENT_RUN_ID or "mail")
+    if not SEND_MAIL:
+        say("  Send mail: No, so no mail is sent.", "yellow", log=True)
     try:
-        send_latest_report(
+        saved = send_latest_report(
             attachments,
             runtime=summary["runtime"],
             test_type=CURRENT_TEST_TYPE or "WLAN",
             headline=summary,
+            send=SEND_MAIL,
+            save_folder=save_folder,
         )
+        if not SEND_MAIL and saved:
+            say(f"  Mail HTML saved: {saved}", "green", log=True)
     except Exception as error:
         say(f"  Mail was not sent: {error}", "red", log=True)
-        if destination:
-            say(f"  Reports are saved in {destination}", "yellow", log=True)
+        say(f"  Reports and the mail HTML are saved in {save_folder}", "yellow", log=True)
 
 
 def prepare_tool(script_name, *args):
@@ -2011,6 +2083,7 @@ def record_campaign(executed):
                 entry = {
                     "plan": item["name"],
                     "manifest": item.get("manifest") or sanity_manifest(),
+                    "harness": item.get("harness"),
                     "duration": item.get("duration", ""),
                     "returncode": item.get("returncode"),
                 }
@@ -2030,7 +2103,10 @@ def rerun_nonpass_cases():
         if not case_ids:
             unresolved.append(node)
             continue
-        bucket = grouped.setdefault(CAMPAIGN[node]["manifest"], [])
+        # Cases run again with the manifest and harness they ran with.
+        bucket = grouped.setdefault(
+            (CAMPAIGN[node]["manifest"], CAMPAIGN[node].get("harness")), [],
+        )
         for case_id in case_ids:
             if case_id not in bucket:
                 bucket.append(case_id)
@@ -2053,10 +2129,11 @@ def rerun_nonpass_cases():
     say(f"  Running these cases again ({len(all_ids)}):", "cyan", log=True)
     say(f"  {listed}", "cyan", log=True)
     write_log(f"Non-pass rerun cases: {listed}")
-    for manifest, case_ids in grouped.items():
+    for (manifest, harness), case_ids in grouped.items():
         if len(grouped) > 1:
-            say(f"  Manifest {manifest}: {len(case_ids)} cases", "dim", log=True)
-        run_marked_cases(case_ids, manifest)
+            say(f"  Manifest {manifest}{' / harness ' + harness if harness else ''}: "
+                f"{len(case_ids)} cases", "dim", log=True)
+        run_marked_cases(case_ids, manifest, harness)
 
 
 def stop_reason_text(error):
@@ -2168,7 +2245,7 @@ def finish_campaign(first_summary, attachments, destination, stopped=None):
     send_result_mail(summary, attachments, destination)
 
 
-def run_marked_cases(case_ids, manifest):
+def run_marked_cases(case_ids, manifest, harness=None):
     marker = new_custom_marker()
     directory = functional_tests_directory(CURRENT_MILESTONE)
     if not os.path.isdir(directory):
@@ -2189,6 +2266,7 @@ def run_marked_cases(case_ids, manifest):
             "marker": marker,
             "extra_args": SANITY_CONFIG.get("extra_args"),
             "manifest": manifest,
+            "harness": harness,
         })
         execute_plans([plan], allow_follow_up=False)
     finally:
@@ -2201,6 +2279,72 @@ def run_marked_cases(case_ids, manifest):
             )
 
 
+def _slash_path(path):
+    return str(path or "").replace("\\", "/").strip().rstrip("/")
+
+
+def file_has_marker(relative_path, marker):
+    """True when the test file in the milestone carries @pytest.mark.<marker>.
+
+    Also True when the file cannot be read, so nothing is dropped by mistake."""
+    path = os.path.join(utf_wifi_path(CURRENT_MILESTONE), *_slash_path(relative_path).split("/"))
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return True
+    return re.search(rf"pytest\.mark\.{re.escape(marker)}\b", text) is not None
+
+
+def split_plans_by_path_harness(setup, plans):
+    """Give the test files of EXECUTION_CONFIG[setup]["path_harnesses"] their own launch.
+
+    A plan that runs a folder holding such a file gets --ignore=<file>, and the
+    file is launched right after it with its own harness, same marker and
+    manifest. A plan on the file itself just takes that harness. A plan that
+    names a harness is left alone. The file is not launched when the run has a
+    marker and the file has no case with it."""
+    rules = (EXECUTION_CONFIG.get(setup) or {}).get("path_harnesses") or {}
+    if not rules:
+        return plans
+    setup_harness = os.path.basename(str(EXECUTION_CONFIG[setup].get("harness") or ""))
+    result = []
+    for plan in plans:
+        named = os.path.basename(str(plan.get("harness") or ""))
+        if named and named != setup_harness:
+            result.append(plan)
+            continue
+        plan = dict(plan)
+        original_extra = plan.get("extra_args")
+        path = _slash_path(plan.get("path"))
+        file_part = path.split("::")[0]
+        following = []
+        for special, harness in rules.items():
+            special = _slash_path(special)
+            if file_part == special:
+                plan["harness"] = harness
+                break
+            if "::" in path or not special.startswith(file_part + "/"):
+                continue
+            marker = plan.get("marker")
+            if marker and not file_has_marker(special, marker):
+                say(f"  {os.path.basename(special)}: no case with marker {marker}, not launched.", "dim", log=True)
+                continue
+            ignore = f"--ignore={special}"
+            plan["extra_args"] = " ".join(part for part in (str(plan.get("extra_args") or "").strip(), ignore) if part)
+            stem = os.path.splitext(os.path.basename(special))[0]
+            following.append(dict(
+                plan,
+                name=f"{plan['name']}_{stem}",
+                path=special,
+                extra_args=original_extra,
+                harness=harness,
+            ))
+        result.append(plan)
+        result.extend(following)
+    return result
+
+
 def execute_plans(plans, single_node=None, allow_follow_up=True):
     global AUTO_MODE
     previous = AUTO_MODE
@@ -2211,7 +2355,12 @@ def execute_plans(plans, single_node=None, allow_follow_up=True):
 
 
 def _execute_plans(plans, single_node=None, allow_follow_up=True):
-    global CURRENT_TEST_NODE, CAMPAIGN, STOP_MAIL_SENT, AUTO_MODE
+    global CURRENT_TEST_NODE, CURRENT_PLAN_HARNESS, CAMPAIGN, STOP_MAIL_SENT, AUTO_MODE, SEND_MAIL
+    plans = split_plans_by_path_harness(CURRENT_SETUP, plans)
+    if allow_follow_up and not AUTO_MODE:
+        # Asked once per run (not for the automatic rerun that follows it).
+        SEND_MAIL = confirm("Send mail after this run? (No: nothing is mailed, the mail HTML is saved in Reports\\<run id>)")
+        say(f"  Send mail: {'Yes' if SEND_MAIL else 'No'}", "dim", log=True)
     destination = initialize_run()
     executor = resolve_executor()
     if executor is None:
@@ -2250,10 +2399,13 @@ def _execute_plans(plans, single_node=None, allow_follow_up=True):
         for index, plan in enumerate(plans, start=1):
             position = index
             plan_done = False
+            CURRENT_PLAN_HARNESS = plan.get("harness")
             command = launch_command_for(CURRENT_SETUP, plan)
             section(f"{plan['name']}")
             say(f"  {paint(progress_bar(index, total), 'cyan')}  {index}/{total}")
             say(f"  Manifest  {plan['manifest']}", "dim")
+            if plan.get("harness"):
+                say(f"  Harness   {plan['harness']}", "dim")
             marker = plan.get("marker") or "none"
             say(f"  Marker    {marker}", "dim")
             started = time.time()
@@ -2269,6 +2421,7 @@ def _execute_plans(plans, single_node=None, allow_follow_up=True):
                 "name": plan["name"],
                 "path": plan["path"],
                 "manifest": plan.get("manifest"),
+                "harness": plan.get("harness"),
                 "returncode": code,
                 "duration": duration,
                 "reports": reports,
@@ -2281,6 +2434,9 @@ def _execute_plans(plans, single_node=None, allow_follow_up=True):
         import traceback
         write_log("Run stopped early:\n" + traceback.format_exc())
     CURRENT_TEST_NODE = None
+    CURRENT_PLAN_HARNESS = None
+    if not nested:
+        print_missing_cases("finished" if stop_error is None else "stopped")
 
     partial = []
     stopped = None
@@ -2298,6 +2454,7 @@ def _execute_plans(plans, single_node=None, allow_follow_up=True):
             partial.append({
                 "name": plan["name"],
                 "manifest": plan.get("manifest"),
+                "harness": plan.get("harness"),
                 "reports": reports,
             })
         extra = ["The non-pass rerun did not start."] if follow_up else None
@@ -2366,6 +2523,7 @@ def connectivity_test():
     CURRENT_TEST_TYPE = "Connectivity"
     CURRENT_CATEGORY = None
     CURRENT_CATEGORY_LABEL = ""
+    check_missing_cases([])  # no case list for one join test
     section("Connectivity")
     say(f"  {product}  {setup}  {EXECUTION_CONFIG[setup]['target_ip']}")
     prepare_execution_environment()
@@ -2393,6 +2551,7 @@ def sanity_test():
     CURRENT_CATEGORY = None
     CURRENT_CATEGORY_LABEL = ""
     offer_suite_marker("sanity")
+    check_missing_cases(["sanity"])
     section("Sanity")
     say(f"  {product}  {setup}  {EXECUTION_CONFIG[setup]['target_ip']}")
     say(f"  Marker: {marker_text(SANITY_CONFIG.get('marker'))}", "dim")
@@ -2419,7 +2578,6 @@ def regression_test():
     CURRENT_PRODUCT = product
     CURRENT_SETUP = setup
     CURRENT_TEST_TYPE = "Regression"
-    offer_suite_marker("regression")
     ordered = list(categories.items())
     options = [
         (str(index), f"{data.get('label', key)}    {len(data.get('plans') or [])} plans")
@@ -2452,6 +2610,7 @@ def regression_test():
         return
     plans = []
     labels = []
+    marker_kinds = []
     single_category = len(selected) == 1
     for key, data in selected:
         chosen = choose_plans(data) if single_category else list(data.get("plans") or [])
@@ -2460,12 +2619,23 @@ def regression_test():
             continue
         labels.append(f"{data.get('label', key)} ({len(chosen)}/{len(data.get('plans') or [])})")
         for plan in chosen:
+            # Marker key of this plan (regression, new_deployments, ...), if any.
+            if plan.get("use_marker") is not False:
+                kind = plan.get("marker") if "marker" in plan else data.get("marker")
+                if kind and kind not in marker_kinds:
+                    marker_kinds.append(kind)
             materialized = materialize_plan(data, plan)
             materialized["name"] = f"{data.get('label', key)} / {plan['name']}" if len(selected) > 1 else plan["name"]
             plans.append(materialized)
     if not plans:
         say("  Nothing selected to run.", "yellow", log=True)
         return
+    # Offer the case markers the chosen plans run with (only those that have a
+    # case list in MARKER_CASES for this product).
+    listed_kinds = [kind for kind in marker_kinds if (MARKER_CASES.get(product) or {}).get(kind)]
+    for kind in listed_kinds:
+        offer_suite_marker(kind)
+    check_missing_cases(listed_kinds)
     CURRENT_CATEGORY = category_key
     CURRENT_CATEGORY_LABEL = " + ".join(labels) if labels else label
     section("Regression")
@@ -2508,6 +2678,8 @@ def custom_test():
         if not results:
             return
         result = results[0]
+        RUN_MISSING_CASES[:] = [(f"{product} custom", marker, result["missing"])]
+        print_missing_cases("start")
         if result["matched"] == 0:
             say("  None of those case ids were found, so nothing will run.", "yellow", log=True)
             return
@@ -2640,6 +2812,11 @@ def send_failure_mail(title, message):
         </html>
         """
 
+        if not SEND_MAIL:
+            folder = os.path.join(REPORTS_FOLDER, CURRENT_RUN_ID or "errors")
+            saved = save_mail_html(html_body, dict(results, run_id=f"{CURRENT_RUN_ID or 'error'}_error"), folder)
+            say(f"  Send mail: No, so the error mail is not sent. HTML saved: {saved}", "yellow", log=True)
+            return
         send_mail([], html_body, results)
 
     except Exception as mail_error:

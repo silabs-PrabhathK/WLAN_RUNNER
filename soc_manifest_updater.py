@@ -11,6 +11,11 @@ setup has its own manifests, built from the milestone's defaults:
                                    manifest_917_soc_<setup>_MEM2.yaml
   manifest_917_soc_secure.yaml  -> manifest_917_soc_secure_<setup>.yaml
 
+Expected manifests: a file with one of those <setup> names in Resources\\SoC is
+the expected manifest of the setup and is used as written instead of being
+built from the default. Only its firmware name is changed to the current
+secure firmware. Names that are not in Resources\\SoC are built as above.
+
 The secure files come from Output\\<milestone>\\SoC_<setup>\\secure_files (made
 by soc_secure.py). The .rps / .hex / .slcp files of that folder and of
 Resources\\SoC are copied beside the manifests, and the finished manifests are
@@ -35,6 +40,7 @@ from product_common import (
     write_text,
 )
 from sanity_config import (
+    EXECUTION_CONFIG,
     PRODUCT_DEFAULT_FILES,
     SOC_SECURE,
     file_stem,
@@ -233,6 +239,35 @@ def write_manifest(folder, name, text, notes, source):
         print(f"    Missing file: {missing}")
 
 
+def expected_manifest(name):
+    """A manifest you placed in Resources\\SoC under the setup's manifest name,
+    or None. It is the expected manifest, so it is used as written."""
+    return read_text(os.path.join(RESOURCES_FOLDER, name))
+
+
+def refresh_firmware(text, secure_id):
+    """Expected manifest -> current firmware. Only the firmware names change,
+    the test agents and every other entry stay as you wrote them."""
+    notes = []
+    latest = firmware_names("SoC")[0]
+    if not latest:
+        return text, notes
+    secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
+    if "&secure_firmware_file_anchor" in text:
+        # secure manifest: secure anchor = secure file, original anchor = plain file
+        text = re.sub(r"(&secure_firmware_file_anchor\s+)\S+", rf"\g<1>{secure_latest}", text)
+        text = re.sub(r"(&firmware_file_anchor\s+)\S+", rf"\g<1>{latest}", text)
+        notes.append(f"Firmware -> {secure_latest} (original {latest})")
+    elif FIRMWARE_ANCHOR.search(text):
+        text = FIRMWARE_ANCHOR.sub(rf"\g<1>'{secure_latest}'", text, count=1)
+        notes.append(f"Firmware -> {secure_latest}")
+    else:
+        notes.append("WARNING no firmware anchor found, the firmware name was not changed")
+    if not text.endswith("\n"):
+        text += "\n"
+    return text, notes
+
+
 def create_soc_manifests(workspace, milestone, setup):
     global SECURE_FOLDER
     secure_id = SOC_SECURE["setup_ids"].get(setup)
@@ -241,20 +276,32 @@ def create_soc_manifests(workspace, milestone, setup):
         return False
     SECURE_FOLDER = output_folder(milestone, "SoC", setup, "secure_files")
     folder = milestone_folder(workspace, milestone, "manifest")
-    standard = read_text(os.path.join(folder, SOC_DEFAULT_MANIFEST))
-    if standard is None:
-        print(f"\nManifest Not Found: {os.path.join(folder, SOC_DEFAULT_MANIFEST)}")
-        return False
     files = secure_files(secure_id)
     names = soc_manifest_names(setup)
     print(f"\nProcessing Setup : {setup} (id {secure_id}), {len(files)} secure files")
 
     created = []
-    text, notes = update_standard_text(standard, secure_id, files)
-    write_manifest(folder, names[0], text, notes, SOC_DEFAULT_MANIFEST)
+    expected = expected_manifest(names[0])
+    if expected is not None:
+        # The manifest of this setup is in Resources\SoC: use it as written.
+        text, notes = refresh_firmware(expected, secure_id)
+        write_manifest(folder, names[0], text, notes, f"Resources\\SoC\\{names[0]}")
+    else:
+        standard = read_text(os.path.join(folder, SOC_DEFAULT_MANIFEST))
+        if standard is None:
+            print(f"\nManifest Not Found: {os.path.join(folder, SOC_DEFAULT_MANIFEST)}")
+            return False
+        text, notes = update_standard_text(standard, secure_id, files)
+        write_manifest(folder, names[0], text, notes, SOC_DEFAULT_MANIFEST)
     created.append(names[0])
 
     for name, (label, options) in zip(names[1:3], VARIANTS):
+        expected_variant = expected_manifest(name)
+        if expected_variant is not None:
+            variant, variant_notes = refresh_firmware(expected_variant, secure_id)
+            write_manifest(folder, name, variant, variant_notes, f"Resources\\SoC\\{name}")
+            created.append(name)
+            continue
         variant, found = with_write_firmware(text, options, files)
         if variant is None:
             print(f"Skipped : {name} (no secure {label} test agent for id {secure_id})")
@@ -262,16 +309,27 @@ def create_soc_manifests(workspace, milestone, setup):
         write_manifest(folder, name, variant, [f"Test agent -> {found}"], names[0])
         created.append(name)
 
-    secure_default = read_text(os.path.join(folder, SOC_DEFAULT_SECURE_MANIFEST))
-    if secure_default is None:
-        print(f"Skipped : {names[3]} ({SOC_DEFAULT_SECURE_MANIFEST} is not in the milestone)")
-    else:
-        secure_text, secure_notes = update_secure_text(secure_default, secure_id, files)
-        write_manifest(folder, names[3], secure_text, secure_notes, SOC_DEFAULT_SECURE_MANIFEST)
+    expected_secure = expected_manifest(names[3])
+    if expected_secure is not None:
+        secure_text, secure_notes = refresh_firmware(expected_secure, secure_id)
+        write_manifest(folder, names[3], secure_text, secure_notes, f"Resources\\SoC\\{names[3]}")
         created.append(names[3])
+    else:
+        secure_default = read_text(os.path.join(folder, SOC_DEFAULT_SECURE_MANIFEST))
+        if secure_default is None:
+            print(f"Skipped : {names[3]} ({SOC_DEFAULT_SECURE_MANIFEST} is not in the milestone)")
+        else:
+            secure_text, secure_notes = update_secure_text(secure_default, secure_id, files)
+            write_manifest(folder, names[3], secure_text, secure_notes, SOC_DEFAULT_SECURE_MANIFEST)
+            created.append(names[3])
 
     copy_resource_files(RESOURCES_FOLDER, folder)
     copy_resource_files(SECURE_FOLDER, folder)
+    for name in (EXECUTION_CONFIG.get(setup) or {}).get("manifest_files") or []:
+        if os.path.isfile(os.path.join(folder, name)):
+            print(f"Manifest folder : {name}")
+        else:
+            print(f"WARNING {name} is not in Resources\\SoC, so it is not in the manifest folder")
     for name in created:
         export_file(os.path.join(folder, name), milestone, "SoC", setup, "manifests")
     print(f"\nManifests updated: {', '.join(created)}")

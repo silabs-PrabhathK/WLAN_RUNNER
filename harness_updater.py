@@ -6,9 +6,11 @@ Both products work the same way. Only the default harness name differs
 (PRODUCT_DEFAULT_FILES in sanity_config.py) and the Resources folder:
 
   default harness : <milestone>\\utf_wifi\\config\\harnesses\\<default harness>
-  source harness  : the previous milestone's harness for the setup, else a
-                    harness you placed in Resources\\<product>, else the newest
-                    one this script exported to Output for the setup
+  source harness  : the harness you placed in Resources\\<product> (the
+                    expected harness of the setup), else the previous
+                    milestone's harness for the setup, else the newest one
+                    this script exported to Output for the setup, else (new
+                    setup) the default harness itself
   result          : keys the default has and the source lacks are added, the
                     preconditions from sanity_config.py are applied (they win),
                     and the file is written to the milestone and copied to
@@ -734,17 +736,40 @@ def exported_harnesses(product, setup, names):
     return sorted(found, key=os.path.getmtime, reverse=True)
 
 
-def create_setup_harness(milestone, setup, product="NCP", workspace=None):
-    """Build one setup harness. Returns True when the file was written."""
+def extra_harness_names(setup):
+    """Further harness files of a setup (EXECUTION_CONFIG 'extra_harnesses'),
+    for plans that run with their own harness."""
+    names = (EXECUTION_CONFIG.get(setup) or {}).get("extra_harnesses") or []
+    return [os.path.basename(str(name).strip()) for name in names if str(name).strip()]
+
+
+def create_setup_harnesses(milestone, setup, product="NCP", workspace=None):
+    """The setup harness and its extra harnesses, built the same way.
+    Returns the names that could not be built."""
+    failed = []
+    if not create_setup_harness(milestone, setup, product, workspace):
+        failed.append(setup)
+    for name in extra_harness_names(setup):
+        if not create_setup_harness(milestone, setup, product, workspace, harness_name=name):
+            failed.append(f"{setup} ({name})")
+    return failed
+
+
+def create_setup_harness(milestone, setup, product="NCP", workspace=None, harness_name=None):
+    """Build one setup harness. Returns True when the file was written.
+
+    harness_name builds an extra harness of the setup instead of the main one.
+    It gets the same preconditions."""
     workspace = workspace or DEFAULT_WORKSPACE
     resources = resources_folder(product)
     default_name = PRODUCT_DEFAULT_FILES[product]["harness"]
-    harness_name = harness_file_name(setup)
+    extra = bool(harness_name)
+    harness_name = harness_name or harness_file_name(setup)
     if not harness_name:
         harness_name = f"{os.path.splitext(default_name)[0]}_{setup}.yaml"
 
     print("\n====================================")
-    print(f"Processing Setup : {setup} ({product})")
+    print(f"Processing Setup : {setup} ({product})" + (f"  extra harness {harness_name}" if extra else ""))
     print("====================================")
 
     if "need_to_update" in harness_name.lower():
@@ -759,14 +784,15 @@ def create_setup_harness(milestone, setup, product="NCP", workspace=None):
 
     # Older milestones may still use <default stem>_<setup>.yaml.
     legacy_name = f"{os.path.splitext(default_name)[0]}_{setup}.yaml"
-    names = [harness_name] + ([legacy_name] if legacy_name != harness_name else [])
+    names = [harness_name] + ([legacy_name] if legacy_name != harness_name and not extra else [])
 
-    candidates = []
+    # A harness placed in Resources is the expected harness of the setup and
+    # comes first. Then the previous milestone, then what was exported earlier.
+    candidates = [(os.path.join(resources, name), f"Resources\\{product}") for name in names]
     previous_milestone = get_previous_milestone(milestone)
     if previous_milestone:
         previous_folder = milestone_folder(workspace, previous_milestone, "config", "harnesses")
         candidates += [(os.path.join(previous_folder, name), previous_milestone) for name in names]
-    candidates += [(os.path.join(resources, name), f"Resources\\{product}") for name in names]
     candidates += [(path, "Output, exported earlier") for path in exported_harnesses(product, setup, names)]
 
     source_harness = None
@@ -786,6 +812,7 @@ def create_setup_harness(milestone, setup, product="NCP", workspace=None):
     source_text = read_text(source_harness)
 
     default_text = read_text(default_harness)
+
     if default_text is not None:
         output_text, missing_keys_added = insert_missing_default_keys(
             source_text,
@@ -829,8 +856,7 @@ def main():
     setups = [setup] if setup else list(HARNESS_PRECONDITIONS.keys())
     failed = []
     for name in setups:
-        if not create_setup_harness(milestone, name, product, workspace):
-            failed.append(name)
+        failed += create_setup_harnesses(milestone, name, product, workspace)
     if failed:
         print("\nHarness update failed for: " + ", ".join(failed))
         sys.exit(1)

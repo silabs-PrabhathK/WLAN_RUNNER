@@ -90,7 +90,7 @@ commander rps convert secure_lwip_mqtt_default_mem_config_3_brd4338a_test_agent_
 timeout /t 2
 commander rps convert secure_lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x_845.rps --app  lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x.rps --mic "9f19b2d2320c36ef339f0a38dcdca2071e08975730df42fba0c534127b6ea802" --encrypt "9f19b2d2320c36ef339f0a38dcdca2071e08975730df42fba0c534127b6ea802" --sign m4_private_key_845.pem
 
-REM 9B-
+REM 9B-215
 commander rps convert secure_SiWG917-B.2.16.5.3.0.1_215.rps --app SiWG917-B.2.16.5.3.0.1.rps  --mic "c2016220d2088702ae11811caf4de21a1da514789a8be6d68ab9f5fccba15b44" --encrypt "c2016220d2088702ae11811caf4de21a1da514789a8be6d68ab9f5fccba15b44" --sign ta_private_key_215.pem
 timeout /t 2
 commander rps convert secure_aws_mem_config_3_4k_brd4338a_test_agent_si91x_215.rps --app  aws_mem_config_3_4k_brd4338a_test_agent_si91x.rps --mic "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --encrypt "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --sign m4_private_key_215.pem
@@ -112,3 +112,36 @@ timeout /t 2
 commander rps convert secure_lwip_mqtt_default_mem_config_3_brd4338a_test_agent_si91x_215.rps --app  lwip_mqtt_default_mem_config_3_brd4338a_test_agent_si91x.rps --mic "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --encrypt "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --sign m4_private_key_215.pem
 timeout /t 2
 commander rps convert secure_lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x_215.rps --app  lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x.rps --mic "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --encrypt "2f027a5942f9779cdb4be9a56f2d0aa333a0e52114872e5cf18096be0f7722d4" --sign m4_private_key_215.pem
+
+REM SoC_Veriwave-492
+commander rps convert secure_SiWG917-B.2.17.6.0.0.99_492.rps --app SiWG917-B.2.17.6.0.0.99.rps  --mic "69419cbb4c5d9b4010f71fea7994169197bb60b880734dc48663e407f8d45fd3" --encrypt "69419cbb4c5d9b4010f71fea7994169197bb60b880734dc48663e407f8d45fd3" --sign ta_private_key_492.pem
+timeout /t 2
+commander rps convert secure_aws_mem_config_3_4k_brd4338a_test_agent_si91x_492.rps --app  aws_mem_config_3_4k_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_aws_mem_default_4k_brd4338a_test_agent_si91x_492.rps --app  aws_mem_default_4k_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_aws_mem_config_2_brd4338a_test_agent_si91x_492.rps --app  aws_mem_config_2_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_azure_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  azure_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_twt_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  twt_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_ipv6_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  ipv6_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_dual_stack_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  dual_stack_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_dual_stack_ipv6_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  dual_stack_ipv6_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_nvm3_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  nvm3_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_paho_mqtt_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  paho_mqtt_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_lwip_mqtt_default_mem_config_3_brd4338a_lwip_mqtt_492.rps --app  lwip_mqtt_default_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  lwip_mqtt_optimized_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_at_commands_soc_492.rps --app  at_commands_soc.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_aws_mem_config_3_brd4338a_test_agent_si91x_492.rps --app  aws_mem_config_3_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem
+timeout /t 2
+commander rps convert secure_aws_mem_config_2_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23_492.rps --app  aws_mem_config_2_brd4338a_test_agent_si91x_420_cf_llvm_lto_soc_alpha.23.rps --mic "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --encrypt "e085ad9666bd7c128fe002c449b6ae7199131c991b6764392e0a8051ad699211" --sign m4_private_key_492.pem

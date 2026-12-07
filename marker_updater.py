@@ -104,6 +104,42 @@ def override_case_ids(path, test_name):
     return ids
 
 
+def found_case_ids(directory):
+    """Read-only: the numeric case ids that have a test in directory.
+
+    Nothing is written. Used to report which listed cases a milestone does not
+    have, before and after a run."""
+    found = set()
+    if not os.path.isdir(directory):
+        return found
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = [name for name in dirs if name != "__pycache__"]
+        for file_name in files:
+            if not file_name.endswith(".py"):
+                continue
+            path = os.path.join(root, file_name)
+            with open(path, "r", encoding="utf-8", errors="surrogateescape") as handle:
+                lines = handle.readlines()
+            for index, line in enumerate(lines):
+                match = DEF_RE.match(line.replace("\r\n", "\n").replace("\r", "\n"))
+                if not match:
+                    continue
+                block = "".join(lines[decorator_block(lines, index):index]) + match.group(2)
+                found |= case_ids_in_text(block) | override_case_ids(path, match.group(2))
+    return found
+
+
+def missing_case_ids(directory, raw_ids):
+    """The ids of raw_ids that have no test in directory, as 'C<number>'."""
+    found = found_case_ids(directory)
+    missing = []
+    for raw in dict.fromkeys(raw_ids):
+        case_id = normalize_case_id(raw)
+        if case_id and case_id not in found and f"C{case_id}" not in missing:
+            missing.append(f"C{case_id}")
+    return missing
+
+
 def decorator_block(lines, def_index):
     start = def_index
     index = def_index - 1

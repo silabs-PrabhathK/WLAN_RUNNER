@@ -1,7 +1,7 @@
 # WLAN Runner
 
 Created by: Prabhath Kattupalli
-Last updated: 24-Nov-2026
+Last updated: 07-Dec-2026
 
 WLAN Runner prepares a WLAN 917 milestone and runs Connectivity, Sanity, Regression or a Custom run from one script, for NCP and SoC setups. The same folder can be copied to another PC. Lab targets stay in `sanity_config.py`. Secrets stay in `wlan_runner.local.env` on that PC.
 
@@ -55,17 +55,25 @@ Output\          created by the script, take what you need from here:
 Before a run the script prepares the milestone in this order:
 
 1. **SoC only: secure files** (`soc_secure.py`). The secure script in `SoC_Secure` is read. The firmware and test agents from `Resources\SoC` are signed with the keys in `SoC_Secure\keys` for the chosen setup and written to `Output\<milestone>\SoC_<setup>\secure_files` as `secure_<name>_<id>.rps`. Commander output is printed with secrets hidden. Newer Commander versions (1.25) refuse to sign the SiWG917 firmware, so the one in `SoC_Secure\Simplicity Commander` is used (override with `SOC_COMMANDER_FOLDER`).
-2. **Harness** (`harness_updater.py`). The source is the previous milestone harness (M101 uses M100), else a harness you placed in `Resources\<product>`, else the newest one this script exported to `Output` for that setup. Keys that are new in the milestone default harness are added, then `HARNESS_PRECONDITIONS` are applied, and the config wins. The result is written to the milestone and copied to `Output`. `HARNESS_SKIP_KEYS` lists keys that must not be added for a setup.
+2. **Harness** (`harness_updater.py`). The source is the harness you placed in `Resources\<product>` (the expected harness of the setup), else the previous milestone harness (M101 uses M100), else the newest one this script exported to `Output` for that setup. If none of these exists the harness step stops. Keys that are new in the milestone default harness are added, then `HARNESS_PRECONDITIONS` are applied, and the config wins. The result is written to the milestone and copied to `Output`. `HARNESS_SKIP_KEYS` lists keys that must not be added for a setup.
 3. **Manifest**
    - NCP (`manifest_updater.py`): the default manifest gets the firmware and the `default` test agents. It writes the standard, `_paho` and `_without_fw` manifests.
-   - SoC (`soc_manifest_updater.py`): the default manifest gets the secure firmware and the `mem_config_3` test agents (the newest file wins when several fit, so changing names are fine). It writes `manifest_917_soc_<setup>.yaml`, `_PAHO`, `_MEM2` and `manifest_917_soc_secure_<setup>.yaml`. In the secure manifest the firmware and test agent that the test loads (`&secure_firmware_file_anchor`, `&secure_test_agent_file_anchor`) use the generated names, for example `secure_SiWG917-B.2.17.6.0.0.83_845.rps` and `secure_aws_mem_config_3_4k_brd4338a_test_agent_si91x_845.rps`.
+   - SoC (`soc_manifest_updater.py`): the default manifest gets the secure firmware and the `mem_config_3` test agents (the newest file wins when several fit, so changing names are fine). It writes `manifest_917_soc_<setup>.yaml`, `_PAHO`, `_MEM2` and `manifest_917_soc_secure_<setup>.yaml`. In the secure manifest the firmware and test agent that the test loads (`&secure_firmware_file_anchor`, `&secure_test_agent_file_anchor`) use the generated names, for example `secure_SiWG917-B.2.17.6.0.0.83_845.rps` and `secure_aws_mem_config_3_4k_brd4338a_test_agent_si91x_845.rps`. **Expected manifests:** a file with one of those names in `Resources\SoC` (for example `manifest_917_soc_SoC_Veriwave.yaml`) is used as written instead of being built from the default, and only its firmware name is changed to the current secure firmware. The test agent names inside it must match the names your secure script creates. Names that are not in `Resources\SoC` are built as described above.
 4. Firmware (the secure firmware for SoC) and the tests folder are copied into the milestone, then settings, the test agent CLI and the rerun preconditions are applied.
 
 Copies of the manifests and the harness (and the secure files for SoC) are in `Output\<milestone>\<product>_<setup>`, so they can be taken offline without opening the milestone. The script prints that folder at the end of the preparation.
 
+## A plan with its own harness, and files for the manifest folder
+
+A setup in `EXECUTION_CONFIG` can list `"extra_harnesses"` (file names). They are built exactly like the setup harness: the file in `Resources\<product>` is the source, the same preconditions are applied, and a copy goes to `Output`. A plan (or a whole category) then selects one with `"harness": "<file name>"`, and the launch uses `--harness=<that file>` instead of the setup harness. The startup check reports a plan whose harness is not the setup harness or one of its extras. The automatic non-pass rerun keeps each case on the manifest and harness it ran with. `SoC_Veriwave` uses this for the AT commands test file (`harness_example_si917_sdk_SOC_veriwave_at.yaml`).
+
+`"path_harnesses"` on a setup maps a test file to a harness, for every kind of run (sanity, regression, connectivity, custom, rerun). When a run covers a folder holding that file, the folder plan gets `--ignore=<file>` and keeps the setup harness. The file is launched right after it as its own plan with the mapped harness, the same marker and the same manifest. A run on the file (or one of its cases) just uses the mapped harness. With a marker, the file is only launched when it holds a case with that marker, so the cases of `marker_cases.py` decide what runs in it. For `SoC_Veriwave` this is `example_test_package/.../functional/at_wifi_sdk/test_at_commands_support_sdk.py`. Other setups are not affected.
+
+`"manifest_files"` on a setup names files of `Resources\SoC` that must be in the milestone manifest folder (for `SoC_Veriwave`: `at_commands_soc.rps`). Every `.rps` of `Resources\SoC` is copied there anyway; the list only makes the script say so when one is missing.
+
 ## Markers
 
-Each product has its own markers (`NCP_SANITY_RUN`, `SOC_REGRESSION_RUN`, ...). `MARKER_CASES` in `sanity_config.py` lists the case ids per marker. The runner offers to stamp them into the tests folder of a milestone that has none yet.
+Each product has its own markers (`NCP_SANITY_RUN`, `SOC_REGRESSION_RUN`, ...). `MARKER_CASES` in `marker_cases.py` lists the case ids per marker key (`sanity`, `regression`, `new_deployments`). The key is the same one used in `PYTEST_MARKERS_BY_PRODUCT` in `sanity_config.py`, which gives the marker name (`new_deployments` becomes `SOC_NEW_DEPLOYMENTS`). A fresh clone is stamped with every list. Before a Regression run the runner also offers to update the marker of the plans you chose (`regression` for the regression category, `new_deployments` for the SoC_Veriwave category), so a list that was changed is stamped again. Add a new case list under a new key and add the same key to `PYTEST_MARKERS_BY_PRODUCT`.
 
 ## Launch, rerun and results
 
@@ -76,10 +84,13 @@ Each run creates `Reports\<run id>\`:
 - `runtime.txt` stores the script runtime
 - `commands.log` stores every launch command
 - numbered plan folders keep a copy of each pytest HTML report
+- `<run id>_mail_<time>.html` is the mail body, saved when mail is not sent (see below)
 
 Connectivity and Sanity mail one pytest HTML report on a pass and two on a failure. Regression mails the totals of every plan and does not attach pytest HTML. Runtime is the full script time and is also written to `Logs\sanity_log.txt`.
 
 Mail is sent through Outlook on Windows. If Outlook is not available the reports are kept and the script says that the mail was not sent. If a run is stopped (Ctrl+C or an error), one mail with the partial results and what did not run is sent.
+
+**Send mail: Yes or No.** Before every run (before the rerun question) the script asks `Send mail after this run?`. Yes works as described above. No sends nothing at all (result mail, partial-result mail and error mail) and saves the mail HTML in `Reports\<run id>\` instead, next to the pytest reports. The answer is kept for the automatic rerun of the same run, and is asked again for the next run. If Outlook fails while sending, the mail HTML is saved there too.
 
 ## Change a setup or a build
 

@@ -116,7 +116,11 @@ def main():
                 ready = wlan_runner.materialize_plan(category, plan)
                 command = wlan_runner.launch_command_for(setup, ready)
                 assert f"--target={EXECUTION_CONFIG[setup]['target_ip']}" in command
-                assert EXECUTION_CONFIG[setup]["harness"] in command
+                # a plan may name its own harness (listed in extra_harnesses)
+                expected_harness = ready.get("harness") or EXECUTION_CONFIG[setup]["harness"]
+                assert f"--harness={expected_harness}" in command
+                if ready.get("harness"):
+                    assert ready["harness"] in EXECUTION_CONFIG[setup].get("extra_harnesses", [])
                 assert ready["manifest"] in command
                 assert plan["path"] in command
                 if ready["marker"]:
@@ -226,6 +230,59 @@ def main():
         assert wlan_runner.report_belongs_to_current_run(soc)
         wlan_runner.CURRENT_SETUP = "23A"
         assert not wlan_runner.report_belongs_to_current_run(soc)
+
+        # Send mail Yes / No: No must not mail and must save the mail HTML
+        import test_mail
+        sent = []
+        real_send_mail = test_mail.send_mail
+        test_mail.send_mail = lambda *args, **kwargs: sent.append(args) or True
+        try:
+            mail_folder = os.path.join(root, "mailcheck")
+            mail_summary = {"runtime": "1s", "passed": 1, "failed": 0, "errors": 0, "total": 1,
+                            "status": "PASSED", "plan_rows": [], "run_id": "chk_run"}
+            wlan_runner.CURRENT_TEST_TYPE = "Sanity"
+            wlan_runner.SEND_MAIL = False
+            wlan_runner.send_result_mail(mail_summary, [soc], mail_folder)
+            assert not sent, "mail was sent although Send mail = No"
+            saved = [n for n in os.listdir(mail_folder) if n.endswith(".html")]
+            assert len(saved) == 1 and saved[0].startswith("chk_run_mail_"), saved
+            time.sleep(1.1)
+            wlan_runner.SEND_MAIL = True
+            wlan_runner.send_result_mail(mail_summary, [soc], mail_folder)
+            assert len(sent) == 1
+            assert len([n for n in os.listdir(mail_folder) if n.endswith(".html")]) == 1
+            time.sleep(1.1)
+
+            def broken_send(*args, **kwargs):
+                raise RuntimeError("no outlook")
+
+            test_mail.send_mail = broken_send
+            wlan_runner.send_result_mail(mail_summary, [soc], mail_folder)
+            assert len([n for n in os.listdir(mail_folder) if n.endswith(".html")]) == 2
+        finally:
+            test_mail.send_mail = real_send_mail
+            wlan_runner.SEND_MAIL = True
+
+        # SoC_Veriwave: the AT file runs on its own with the AT harness
+        at_file = next(iter(EXECUTION_CONFIG["SoC_Veriwave"]["path_harnesses"]))
+        at_harness = EXECUTION_CONFIG["SoC_Veriwave"]["path_harnesses"][at_file]
+        functional = at_file.split("/at_wifi_sdk/")[0]
+        wlan_runner.WORKSPACE = root
+        wlan_runner.CURRENT_MILESTONE = "M96"
+        test_file = os.path.join(wlan_runner.utf_wifi_path("M96"), *at_file.split("/"))
+        os.makedirs(os.path.dirname(test_file), exist_ok=True)
+        with open(test_file, "w", encoding="utf-8") as handle:
+            handle.write("import pytest\n@pytest.mark.SOC_NEW_DEPLOYMENTS\ndef test_a_c1():\n    pass\n")
+        base = {"name": "p", "path": functional, "marker": "SOC_NEW_DEPLOYMENTS", "extra_args": None,
+                "manifest": "m.yaml", "harness": None}
+        split = wlan_runner.split_plans_by_path_harness("SoC_Veriwave", [base])
+        assert [p["harness"] for p in split] == [None, at_harness], split
+        assert f"--ignore={at_file}" in split[0]["extra_args"]
+        assert split[1]["path"] == at_file and split[1]["marker"] == "SOC_NEW_DEPLOYMENTS"
+        assert len(wlan_runner.split_plans_by_path_harness("8B", [base])) == 1
+        with open(test_file, "w", encoding="utf-8") as handle:
+            handle.write("def test_a_c1():\n    pass\n")
+        assert len(wlan_runner.split_plans_by_path_harness("SoC_Veriwave", [base])) == 1
 
         print("ALL CHECKS PASSED")
     finally:

@@ -47,7 +47,11 @@ RESOURCES_FOLDER = resources_folder("SoC")
 KEYS_FOLDER = os.path.join(SOC_SECURE_ROOT, "keys")
 COMMANDER_TIMEOUT = 300
 
-REM_LINE = re.compile(r"^\s*@?REM\s+(\d+[A-Za-z])\b", re.IGNORECASE)
+REM_LINE = re.compile(r"^\s*@?REM\s+([A-Za-z0-9_]+)\b", re.IGNORECASE)
+# Names such as 8B, 10A and 9B. Setups with a longer name (SoC_Veriwave) are
+# taken from SOC_SECURE["setup_ids"], so an ordinary REM comment never starts
+# a block.
+NUMBERED_SETUP = re.compile(r"^\d+[A-Za-z]$")
 HEX_SECRET = re.compile(r"\b[0-9A-Fa-f]{32,}\b")
 
 _COMMANDER = None
@@ -114,10 +118,13 @@ def parse_script(text):
     """Return {setup: [job]} for every complete "commander rps convert" line."""
     blocks = {}
     current = None
+    known = {str(name).upper() for name in SOC_SECURE.get("setup_ids", {})}
     for line in text.splitlines():
         match = REM_LINE.match(line)
         if match:
-            current = match.group(1).upper()
+            name = match.group(1).upper()
+            if NUMBERED_SETUP.match(name) or name in known:
+                current = name
             continue
         if current is None or not line.strip().lower().startswith("commander rps convert"):
             continue
