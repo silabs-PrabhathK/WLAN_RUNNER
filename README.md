@@ -1,7 +1,7 @@
 # WLAN Runner
 
 Created by: Prabhath Kattupalli
-Last updated: 07-Dec-2026
+Last updated: 10-Dec-2026
 
 WLAN Runner prepares a WLAN 917 milestone and runs Connectivity, Sanity, Regression or a Custom run from one script, for NCP and SoC setups. The same folder can be copied to another PC. Lab targets stay in `sanity_config.py`. Secrets stay in `wlan_runner.local.env` on that PC.
 
