@@ -2566,6 +2566,69 @@ def sanity_test():
     execute_plans([plan])
 
 
+def choose_categories(setup, ordered):
+    """Select one, multiple, or all regression categories.
+
+    Returns (selected_list, run_all_plans_without_prompt) or (None, False) on back.
+    """
+    total_plans = sum(len(data.get("plans") or []) for _key, data in ordered)
+    all_key = str(len(ordered) + 1)
+    multi_key = str(len(ordered) + 2) if len(ordered) > 1 else None
+    options = [
+        (str(index), f"{data.get('label', key)}    {len(data.get('plans') or [])} plans")
+        for index, (key, data) in enumerate(ordered, start=1)
+    ]
+    options.append((all_key, f"All categories    {total_plans} plans"))
+    if multi_key:
+        options.append((multi_key, "Select multiple categories    e.g. 1,2"))
+
+    title = f"{setup} regression"
+    while True:
+        section(title)
+        for key, label in options:
+            say(f"  {paint(str(key), 'cyan')}  {label}")
+        say(paint("  q  Back / cancel", "dim"))
+        say(paint("  x  Exit script", "dim"))
+        raw = prompt("\n  Select (or e.g. 1,2): " if multi_key else "\n  Select: ")
+        if raw.lower() in BACK_WORDS:
+            write_log(f"Menu cancelled: {title}")
+            return None, False
+        if raw == all_key:
+            write_log(f"Menu {title}: {all_key} All categories")
+            return list(ordered), True
+        if multi_key and raw == multi_key:
+            while True:
+                multi_raw = prompt("  Category numbers (example: 1,2 or 1-3 or all, q = back): ")
+                if multi_raw.lower() in BACK_WORDS:
+                    break
+                try:
+                    indexes = parse_plan_selection(multi_raw, len(ordered))
+                except ValueError:
+                    say("  Use numbers, commas, and ranges.", "yellow")
+                    continue
+                if not indexes:
+                    say("  No categories selected.", "yellow")
+                    continue
+                chosen = [ordered[index] for index in indexes]
+                write_log("Selected categories: " + ", ".join(data.get("label", key) for key, data in chosen))
+                return chosen, False
+            continue
+        if raw.isdigit() and 1 <= int(raw) <= len(ordered):
+            key, data = ordered[int(raw) - 1]
+            write_log(f"Menu {title}: {raw} {data.get('label', key)}")
+            return [(key, data)], False
+        if multi_key and ("," in raw or "-" in raw):
+            try:
+                indexes = parse_plan_selection(raw, len(ordered))
+            except ValueError:
+                indexes = []
+            if indexes:
+                chosen = [ordered[index] for index in indexes]
+                write_log("Selected categories: " + ", ".join(data.get("label", key) for key, data in chosen))
+                return chosen, False
+        say("  That option is not in the list.", "yellow", log=True)
+
+
 def regression_test():
     global CURRENT_SETUP, CURRENT_PRODUCT, CURRENT_TEST_TYPE, CURRENT_CATEGORY, CURRENT_CATEGORY_LABEL
     product, setup = select_product_and_setup()
@@ -2579,23 +2642,9 @@ def regression_test():
     CURRENT_SETUP = setup
     CURRENT_TEST_TYPE = "Regression"
     ordered = list(categories.items())
-    options = [
-        (str(index), f"{data.get('label', key)}    {len(data.get('plans') or [])} plans")
-        for index, (key, data) in enumerate(ordered, start=1)
-    ]
-    total_plans = sum(len(data.get("plans") or []) for _key, data in ordered)
-    options.append((str(len(options) + 1), f"All categories    {total_plans} plans"))
-    choice = choose(f"{setup} regression", options)
-    if choice is None:
+    selected, run_all = choose_categories(setup, ordered)
+    if not selected:
         return
-    if int(choice) == len(ordered) + 1:
-        selected = ordered
-        category_key = "all"
-        label = "All categories"
-    else:
-        category_key, data = ordered[int(choice) - 1]
-        selected = [(category_key, data)]
-        label = data.get("label", category_key)
     confirmed = []
     for key, data in selected:
         note = data.get("confirm")
@@ -2608,12 +2657,20 @@ def regression_test():
     if not selected:
         say("  No regression category selected.", "yellow", log=True)
         return
+    if run_all:
+        category_key = "all"
+        label = "All categories"
+    elif len(selected) == 1:
+        category_key, data = selected[0]
+        label = data.get("label", category_key)
+    else:
+        category_key = "_".join(key for key, _data in selected)
+        label = " + ".join(data.get("label", key) for key, data in selected)
     plans = []
     labels = []
     marker_kinds = []
-    single_category = len(selected) == 1
     for key, data in selected:
-        chosen = choose_plans(data) if single_category else list(data.get("plans") or [])
+        chosen = list(data.get("plans") or []) if run_all else choose_plans(data)
         if not chosen:
             say(f"  No plans selected for {data.get('label', key)}.", "yellow")
             continue
