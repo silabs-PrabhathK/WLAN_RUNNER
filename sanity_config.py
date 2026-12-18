@@ -987,6 +987,10 @@ REGRESSION_PLANS = {
             "default_manifest": "manifest_917_soc_8B.yaml",
             "plans": [
                 {
+                    "name": "https_otaf_wifi",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_https_otaf_wifi_sdk.py",
+                },
+                {
                     "name": "secure_ota_wifi",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_secure_ota_wifi_sdk.py",
                     "manifest": "manifest_917_soc_secure_8B.yaml",
@@ -1053,23 +1057,6 @@ REGRESSION_PLANS = {
                 },
             ],
         },
-        "open_box": {
-            "label": "Open Box (Open Env)",
-            "marker": None,
-            "default_manifest": "manifest_917_soc_8B.yaml",
-            "plans": [
-                {
-                    "name": "scan_2_4_c662089",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/scan_2_4ghz/test_scan_2_4_sdk.py::test_wifi_sdk_scan_type_extended_enabled_in_China_region_c662089",
-                    "use_marker": False,
-                },
-                {
-                    "name": "scan_2_4_c653150",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/scan_2_4ghz/test_scan_2_4_sdk.py::test_wifi_sdk_scan_type_extended_enabled_c653150",
-                    "use_marker": False,
-                },
-            ],
-        },
     },
     "8C": {
         "regression": {
@@ -1114,10 +1101,6 @@ REGRESSION_PLANS = {
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ap_mode/test_apmode_network_stack_l1_and_l2_sdk.py",
                 },
                 {
-                    "name": "ip_conflict",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_ip_conflict_sdk.py",
-                },
-                {
                     "name": "tcp_udp_wifi",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/tcp_udp/test_tcp_udp_wifi_sdk.py",
                 },
@@ -1159,10 +1142,6 @@ REGRESSION_PLANS = {
             "marker": "regression",
             "default_manifest": "manifest_917_soc_9B.yaml",
             "plans": [
-                {
-                    "name": "apmode",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ap_mode/test_apmode_sdk.py",
-                },
                 {
                     "name": "ap_ble_provisioning_softap",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/softap_provisioning/test_ap_ble_provisioning_softap_sdk.py",
@@ -1257,16 +1236,33 @@ REGRESSION_PLANS = {
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_http_otaf_sdk.py",
                 },
                 {
-                    "name": "https_otaf_wifi",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_https_otaf_wifi_sdk.py",
-                },
-                {
                     "name": "https_otaf_cloud_wifi",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_https_otaf_cloud_wifi_sdk.py",
                 },
                 {
                     "name": "http_https_otaf_sdk_stress",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/firmware_upgrade/test_http_https_otaf_sdk_stress.py",
+                },
+                {
+                    "name": "ipv6_ipv4",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ipv6/test_ipv6_ipv4_sdk.py",
+                },
+            ],
+        },
+        "open_box": {
+            "label": "Open Box (Open Env)",
+            "marker": None,
+            "default_manifest": "manifest_917_soc_8B.yaml",
+            "plans": [
+                {
+                    "name": "scan_2_4_c662089",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/scan_2_4ghz/test_scan_2_4_sdk.py::test_wifi_sdk_scan_type_extended_enabled_in_China_region_c662089",
+                    "use_marker": False,
+                },
+                {
+                    "name": "scan_2_4_c653150",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/scan_2_4ghz/test_scan_2_4_sdk.py::test_wifi_sdk_scan_type_extended_enabled_c653150",
+                    "use_marker": False,
                 },
             ],
         },
@@ -1312,10 +1308,6 @@ REGRESSION_PLANS = {
                 {
                     "name": "wlan_rejoin_2G",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/rejoin/test_wlan_rejoin_2G_sdk.py",
-                },
-                {
-                    "name": "ipv6_ipv4",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ipv6/test_ipv6_ipv4_sdk.py",
                 },
                 {
                     "name": "ipv6",
@@ -1429,6 +1421,10 @@ REGRESSION_PLANS = {
                 {
                     "name": "wifi_sdk_hmac",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/new_security_accelarator/test_wifi_sdk_hmac.py",
+                },
+                {
+                    "name": "ip_conflict",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_ip_conflict_sdk.py",
                 },
             ],
         },
