@@ -2,7 +2,7 @@
 
 Usage: python soc_manifest_updater.py <milestone> <workspace> SoC <setup>
 
-NCP uses manifest_updater.py. This script is only for SoC: the firmware and
+NCP uses ncp_manifest_updater.py. This script is only for SoC: the firmware and
 test agents are the secure_*_<id>.rps files made by soc_secure.py, and every
 setup has its own manifests, built from the milestone's defaults:
 
@@ -39,7 +39,7 @@ from product_common import (
     resources_folder,
     write_text,
 )
-from sanity_config import (
+from runner_config import (
     EXECUTION_CONFIG,
     PRODUCT_DEFAULT_FILES,
     SOC_SECURE,
@@ -72,10 +72,12 @@ AGENT_MARKERS = [
     (("test_azure",), [["azure", CFG3]], []),
     (("test_dual_stack_ipv4",), [["dual_stack", CFG3]], ["ipv6"]),
     (("test_dual_stack_ipv6",), [["dual_stack_ipv6", CFG3]], []),
-    (("test_lwip_stack",), [["host_lwip_mqtt", CFG3]], []),
+    (("test_lwip_stack",), [["host_lwip_mqtt", CFG3], ["lwip_mqtt_default", CFG3], ["lwip_mqtt", CFG3]], []),
     (("test_lwip_default_timer",), [["lwip_mqtt_default", CFG3]], ["host"]),
     (("test_lwip_optimized_timer",), [["lwip_mqtt_optimized", CFG3]], ["host"]),
-    (("test_lwip_default_timer_ipv6",), [["p_stack_lwip_opt_timer"]], []),
+    (("test_lwip_default_timer_ipv6",), [["p_stack_lwip_opt_timer", CFG3], ["p_stack_lwip_opt_timer"], ["lwip_mqtt_default", CFG3]], []),
+    (("test_paho", "test_paho_mqtt"), [["paho_mqtt", CFG3]], []),
+    (("test_nvm3",), [["nvm3", CFG3]], []),
 ]
 
 # PAHO and MEM2 manifests: only the test agent of the standard manifest changes.
@@ -84,8 +86,8 @@ VARIANTS = (
     ("MEM2", [["aws", "mem_config_2"]]),
 )
 
-FIRMWARE_ANCHOR = re.compile(r"(&firmware_file_anchor\s+)'[^']*'")
-WRITE_FIRMWARE = re.compile(r"(write_firmware:\s*\n\s*file_name:\s*)'[^']*'")
+FIRMWARE_ANCHOR = re.compile(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)")
+WRITE_FIRMWARE = re.compile(r"(write_firmware:\s*\n\s*file_name:\s*)(?:['\"][^'\"]*['\"]|\S+)")
 SECURE_NAME = re.compile(r"secure_[\w.\-]+?\.rps")
 
 
@@ -197,16 +199,16 @@ def update_secure_text(text, secure_id, files):
     secure_agent = pick_file(files, AWS_AGENT)
     if latest:
         secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
-        text = re.sub(r"(&secure_firmware_file_anchor\s+)\S+", rf"\g<1>{secure_latest}", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)\S+", rf"\g<1>{latest}", text)
+        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_latest}'", text)
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
         notes.append(f"Firmware -> {secure_latest} (original {latest})")
     if secure_agent:
-        text = re.sub(r"(&secure_test_agent_file_anchor\s+)\S+", rf"\g<1>{secure_agent}", text)
+        text = re.sub(r"(&secure_test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_agent}'", text)
         notes.append(f"Test agent -> {secure_agent}")
     else:
         notes.append("WARNING secure test agent keeps the default (no secure aws mem_config_3 file)")
     if agent:
-        text = re.sub(r"(&test_agent_file_anchor\s+)\S+", rf"\g<1>{agent}", text)
+        text = re.sub(r"(&test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{agent}'", text)
         notes.append(f"Original test agent -> {agent}")
     else:
         notes.append("WARNING original test agent keeps the default (aws mem_config_3 file is not in Resources\\SoC)")
@@ -255,8 +257,8 @@ def refresh_firmware(text, secure_id):
     secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
     if "&secure_firmware_file_anchor" in text:
         # secure manifest: secure anchor = secure file, original anchor = plain file
-        text = re.sub(r"(&secure_firmware_file_anchor\s+)\S+", rf"\g<1>{secure_latest}", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)\S+", rf"\g<1>{latest}", text)
+        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_latest}'", text)
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
         notes.append(f"Firmware -> {secure_latest} (original {latest})")
     elif FIRMWARE_ANCHOR.search(text):
         text = FIRMWARE_ANCHOR.sub(rf"\g<1>'{secure_latest}'", text, count=1)

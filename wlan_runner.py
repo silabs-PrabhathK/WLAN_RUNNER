@@ -15,7 +15,7 @@ import sys
 import time
 from datetime import datetime
 
-from sanity_config import (
+from runner_config import (
     ARTIFACTORY_CONFIG,
     BUILD_CONFIG,
     CLONE_UPDATE_COMMAND,
@@ -49,7 +49,7 @@ from marker_cases import MARKER_CASES
 from product_common import output_folder
 from marker_updater import apply_markers, missing_case_ids, parse_case_lists, remove_marker
 from result_cases import case_ids_for_nodes, outcomes_from_reports
-from test_mail import (
+from mail_reporter import (
     counts_from_reports,
     parse_report,
     pytest_counts,
@@ -409,6 +409,14 @@ def artifactory_setting(config_key, env_name):
     return str(ARTIFACTORY_CONFIG.get(config_key, "")).strip()
 
 
+def artifactory_url_for(product=None):
+    product = product or CURRENT_PRODUCT or "NCP"
+    configured = ARTIFACTORY_CONFIG.get("artifactory_url", "")
+    if isinstance(configured, dict):
+        return str(configured.get(product, "")).strip()
+    return str(configured).strip()
+
+
 def artifactory_credentials():
     return (
         artifactory_setting("username", "ARTIFACTORY_USERNAME"),
@@ -655,6 +663,11 @@ def maybe_update_clone(path):
     return confirm("Continue with the folder as it is anyway?")
 
 
+CLONE_STEP_DELAY_SECONDS = 10
+# Wait after workspace_setup.bat, which starts the test run (it can take 1-5 minutes).
+TEST_RUN_WAIT_SECONDS = 300
+
+
 def clone_milestone(milestone):
     milestone_path = os.path.join(WORKSPACE, milestone)
     wifi_path = utf_wifi_path(milestone)
@@ -664,17 +677,29 @@ def clone_milestone(milestone):
         return None
     os.makedirs(milestone_path, exist_ok=True)
     failed = []
+    steps = []  # (command, working folder, starts the test run)
     if os.path.isdir(wifi_path):
         say("  utf_wifi already exists in this milestone. Clone step skipped.", "yellow", log=True)
     else:
         section("Clone")
         say("  This can take several minutes.", "dim")
-        if not run_command(f"git clone {REPOSITORY['url']}", milestone_path):
-            failed.append("git clone")
+        steps.append((f"git clone {REPOSITORY['url']}", milestone_path, False))
     for template in POST_CLONE_COMMANDS:
         command = template.format(branch=branch, milestone=git_milestone_name(milestone))
-        if not run_command(command, wifi_path):
+        steps.append((command, wifi_path, "workspace_setup.bat" in template))
+    for index, (command, folder, starts_test_run) in enumerate(steps):
+        if folder == wifi_path and not os.path.isdir(wifi_path):
+            say(f"  Skipping remaining steps because {wifi_path} was not created.", "red", log=True)
             failed.append(command)
+            break
+        if index > 0:
+            say(f"  Waiting {CLONE_STEP_DELAY_SECONDS} seconds before the next command.", "dim", log=True)
+            time.sleep(CLONE_STEP_DELAY_SECONDS)
+        if not run_command(command, folder):
+            failed.append(command)
+        elif starts_test_run:
+            say(f"  Waiting {TEST_RUN_WAIT_SECONDS // 60} minutes for the test run to finish.", "cyan", log=True)
+            time.sleep(TEST_RUN_WAIT_SECONDS)
     # Warning only. Checked after the release branch and submodules are in place.
     verify_repository_contents(wifi_path)
     if failed:
@@ -807,8 +832,15 @@ def read_custom_case_ids():
     return unique
 
 
+# Base name of the custom-run marker. A timestamp is appended on every run.
+CUSTOM_MARKER_BASE = {
+    "NCP": "NCP_CUSTOM_RUN",
+    "SoC": "SOC_CUSTOM_RUN",
+}
+
+
 def new_custom_marker():
-    base = marker_text("custom") or "CUSTOM_RUN"
+    base = CUSTOM_MARKER_BASE.get(CURRENT_PRODUCT, "CUSTOM_RUN")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     return f"{base}_{stamp}"
 
@@ -998,6 +1030,8 @@ def collect_config_findings(products=()):
     for product, setups in PRODUCT_SETUPS.items():
         if product not in RESOURCE_LAYOUT:
             warnings.append(f"{product} has no folder in RESOURCE_LAYOUT.")
+        if not artifactory_url_for(product):
+            warnings.append(f"ARTIFACTORY_CONFIG has no artifactory_url for {product}.")
         for setup in setups:
             if setup not in known:
                 errors.append(f"{product} setup {setup} is missing from EXECUTION_CONFIG.")
@@ -1084,7 +1118,7 @@ def note_setup_warnings(setup):
     if "need_to_update" in harness.lower():
         say(f"  {setup} harness is still a placeholder: {harness}", "yellow", log=True)
     if setup not in HARNESS_PRECONDITIONS:
-        say(f"  {setup} has no harness preconditions in sanity_config.py.", "yellow", log=True)
+        say(f"  {setup} has no harness preconditions in runner_config.py.", "yellow", log=True)
 
 
 def available_products():
@@ -1099,7 +1133,7 @@ def available_products():
 def select_product_and_setup():
     products = available_products()
     if not products:
-        say("  No products are configured in sanity_config.py.", "red", log=True)
+        say("  No products are configured in runner_config.py.", "red", log=True)
         return None, None
     product_choice = choose(
         "Product",
@@ -1310,7 +1344,7 @@ def snapshot_existing_reports():
     source_root = _source_reports_root()
     if not source_root or not os.path.exists(source_root):
         return snapshot
-    for root, dirs, files in os.walk(source_root):
+    for root, _, files in os.walk(source_root):
         for file in files:
             if not file.lower().endswith(".html"):
                 continue
@@ -1410,7 +1444,7 @@ def collect_new_reports(destination):
         say(f"  Report source missing: {source_root}", "yellow", log=True)
         return copied
     os.makedirs(destination, exist_ok=True)
-    for root, dirs, files in os.walk(source_root):
+    for root, _, files in os.walk(source_root):
         for file in files:
             source_file = os.path.join(root, file)
             if not report_belongs_to_current_run(source_file):
@@ -1610,9 +1644,8 @@ def _session_id_from_report(report_file):
     return match.group(1).lower() if match else name
 
 
-def select_mail_attachments(report_files, summary=None):
+def select_mail_attachments(report_files):
     """Pass sends 1 pytest HTML. A failure sends 2."""
-    del summary
     report_files = [path for path in report_files if path and os.path.isfile(path)]
     if not report_files:
         return []
@@ -1791,7 +1824,7 @@ def update_settings_defaults(milestone, job_type=None):
         lines = handle.readlines()
     replacements = {
         "SDK_BUILD_NUM": ARTIFACTORY_CONFIG["sdk_build_num"],
-        "ARTIFACTORY_URL_TO_UPLOAD_REPORTS": ARTIFACTORY_CONFIG["artifactory_url"],
+        "ARTIFACTORY_URL_TO_UPLOAD_REPORTS": artifactory_url_for(),
         "ARTIFACTORY_USERNAME": artifactory_setting("username", "ARTIFACTORY_USERNAME"),
         "ARTIFACTORY_PASSWORD": artifactory_setting("password", "ARTIFACTORY_PASSWORD"),
     }
@@ -1996,7 +2029,7 @@ def prepare_execution_environment(unattended=False):
     else:
         prepare_tool("harness_updater.py", CURRENT_SETUP)
         say("  Harness ready", "green")
-        prepare_tool("manifest_updater.py", CURRENT_SETUP)
+        prepare_tool("ncp_manifest_updater.py", CURRENT_SETUP)
         say("  Manifest ready", "green")
     place_firmware_files(CURRENT_MILESTONE)
     place_tests_folder(CURRENT_MILESTONE)
@@ -2804,7 +2837,7 @@ def send_failure_mail(title, message):
 
     try:
 
-        from test_mail import send_mail
+        from mail_reporter import send_mail
 
         results = {
             "date": datetime.now().strftime("%d-%b-%Y"),
@@ -2921,7 +2954,7 @@ def main():
         errors, warnings = collect_config_findings()
         show_config_findings(errors, warnings)
         if errors:
-            say("  Fix sanity_config.py, then start again.", "red", log=True)
+            say("  Fix runner_config.py, then start again.", "red", log=True)
             return
         WORKSPACE = resolve_workspace()
         say(f"  Workspace: {WORKSPACE}", "dim", log=True)

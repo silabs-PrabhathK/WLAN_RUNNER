@@ -6,8 +6,8 @@ import tempfile
 import time
 
 import wlan_runner
-from sanity_config import BUILD_DETAILS, EXECUTION_CONFIG, PYTEST_MARKERS, REGRESSION_PLANS
-from test_mail import counts_from_reports, generate_html, parse_report
+from runner_config import BUILD_DETAILS, EXECUTION_CONFIG, PYTEST_MARKERS, REGRESSION_PLANS
+from mail_reporter import counts_from_reports, generate_html, parse_report
 
 
 def write_html(path, passed=0, failed=0, errors=0, harness="harness_example_ncp_si917_sdk_23A.yaml"):
@@ -232,10 +232,10 @@ def main():
         assert not wlan_runner.report_belongs_to_current_run(soc)
 
         # Send mail Yes / No: No must not mail and must save the mail HTML
-        import test_mail
+        import mail_reporter
         sent = []
-        real_send_mail = test_mail.send_mail
-        test_mail.send_mail = lambda *args, **kwargs: sent.append(args) or True
+        real_send_mail = mail_reporter.send_mail
+        mail_reporter.send_mail = lambda *args, **kwargs: sent.append(args) or True
         try:
             mail_folder = os.path.join(root, "mailcheck")
             mail_summary = {"runtime": "1s", "passed": 1, "failed": 0, "errors": 0, "total": 1,
@@ -256,11 +256,11 @@ def main():
             def broken_send(*args, **kwargs):
                 raise RuntimeError("no outlook")
 
-            test_mail.send_mail = broken_send
+            mail_reporter.send_mail = broken_send
             wlan_runner.send_result_mail(mail_summary, [soc], mail_folder)
             assert len([n for n in os.listdir(mail_folder) if n.endswith(".html")]) == 2
         finally:
-            test_mail.send_mail = real_send_mail
+            mail_reporter.send_mail = real_send_mail
             wlan_runner.SEND_MAIL = True
 
         # SoC_Veriwave: the AT file runs on its own with the AT harness

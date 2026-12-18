@@ -2,11 +2,12 @@
 
 import os
 import re
+import threading
 from datetime import datetime
 
 import win32com.client as win32
 
-from sanity_config import BUILD_DETAILS, EMAIL_SETTINGS, EXECUTION_CONFIG, PROJECT
+from runner_config import BUILD_DETAILS, EMAIL_SETTINGS, EXECUTION_CONFIG, PROJECT
 
 REPORTS_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Reports")
 
@@ -523,7 +524,7 @@ def send_latest_report(report_files, runtime=None, test_type=None, headline=None
 
 def get_html_report():
     html_files = []
-    for root, dirs, files in os.walk(REPORTS_FOLDER):
+    for root, _, files in os.walk(REPORTS_FOLDER):
         for file in files:
             if file.lower().endswith(".html") and file.lower() != "pytest-report.html":
                 html_files.append(os.path.join(root, file))
@@ -586,15 +587,15 @@ def parse_report(report_file):
 
     milestone = re.search(r"release/(milestone\d+)", content, re.IGNORECASE)
     if milestone:
-        value = milestone.group(1)
-        results["milestone"] = value.replace("milestone", "Milestone")
+        results["milestone"] = re.sub(
+            r"^milestone", "Milestone", milestone.group(1), flags=re.IGNORECASE
+        )
 
     results["passed"], results["failed"], results["errors"] = pytest_counts(content)
     results["total"] = results["passed"] + results["failed"] + results["errors"]
     results["status"] = status_from_counts(
         results["passed"], results["failed"], results["errors"]
     )
-    results["firmware"] = BUILD_DETAILS.get("firmware", "UNKNOWN")
 
     harness = re.search(r"harness[^\"'<>\s]+\.ya?ml", content, re.IGNORECASE)
     if harness:
@@ -613,38 +614,71 @@ def status_from_counts(passed, failed, errors):
     return "EMPTY"
 
 
-def send_mail(report_files, html_body, results):
+MAIL_SEND_TIMEOUT_SECONDS = 30
+
+
+def _send_mail_via_outlook(recipients, cc_list, subject, html_body, report_files):
+    import pythoncom
+
+    pythoncom.CoInitialize()
+    try:
+        try:
+            outlook = win32.Dispatch("Outlook.Application")
+        except Exception as error:
+            raise RuntimeError(
+                "Outlook is not available on this PC, so the result mail was not sent. "
+                f"{error}"
+            ) from error
+        mail = outlook.CreateItem(0)
+        mail.To = ";".join(recipients)
+        mail.CC = ";".join(cc_list)
+        mail.Subject = subject
+        mail.HTMLBody = html_body
+
+        attached = set()
+        for report in report_files:
+            absolute_path = os.path.abspath(report)
+            if absolute_path in attached or not os.path.isfile(absolute_path):
+                continue
+            mail.Attachments.Add(absolute_path)
+            attached.add(absolute_path)
+            print(f"Attached : {os.path.basename(absolute_path)}")
+
+        mail.Send()
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def send_mail(report_files, html_body, results, timeout=MAIL_SEND_TIMEOUT_SECONDS):
     recipients = [item for item in EMAIL_SETTINGS.get("to", []) if str(item).strip()]
     if not recipients:
         raise RuntimeError("EMAIL_SETTINGS has no To recipients")
-    try:
-        outlook = win32.Dispatch("Outlook.Application")
-    except Exception as error:
-        raise RuntimeError(
-            "Outlook is not available on this PC, so the result mail was not sent. "
-            f"{error}"
-        ) from error
-    mail = outlook.CreateItem(0)
-    mail.To = ";".join(recipients)
-    mail.CC = ";".join(EMAIL_SETTINGS.get("cc", []))
-    mail.Subject = (
+    cc_list = EMAIL_SETTINGS.get("cc", [])
+    subject = (
         f"[{results.get('setup', '')}] "
         f"{results.get('product_type', '')} "
         f"{results.get('test_type', 'WLAN')} REPORT"
         + (" - INCOMPLETE" if results.get("incomplete") else "")
     )
-    mail.HTMLBody = html_body
+    error_holder = []
 
-    attached = set()
-    for report in report_files:
-        absolute_path = os.path.abspath(report)
-        if absolute_path in attached or not os.path.isfile(absolute_path):
-            continue
-        mail.Attachments.Add(absolute_path)
-        attached.add(absolute_path)
-        print(f"Attached : {os.path.basename(absolute_path)}")
+    def _worker():
+        try:
+            _send_mail_via_outlook(recipients, cc_list, subject, html_body, report_files)
+        except Exception as error:
+            error_holder.append(error)
 
-    mail.Send()
+    # Daemon thread so a hung Outlook or approval popup never blocks script exit.
+    thread = threading.Thread(target=_worker, daemon=True)
+    thread.start()
+    thread.join(timeout=timeout)
+    if thread.is_alive():
+        raise RuntimeError(
+            f"Outlook did not respond within {timeout}s "
+            "(it may be waiting for approval or not configured on this PC)."
+        )
+    if error_holder:
+        raise error_holder[0]
     print("\nMail sent")
     return True
 

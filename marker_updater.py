@@ -38,7 +38,10 @@ def parse_case_lists(text):
         tree = ast.parse(text)
     except SyntaxError:
         if text.lstrip().startswith("["):
-            tree = ast.parse("IDS = " + text)
+            try:
+                tree = ast.parse("IDS = " + text)
+            except SyntaxError:
+                return {"IDS": _ids_from_lines(text)}
         else:
             return {"IDS": _ids_from_lines(text)}
 
@@ -82,7 +85,7 @@ def _ids_from_lines(text):
     ids = []
     for line in text.splitlines():
         for piece in line.replace(",", " ").split():
-            case_id = normalize_case_id(piece)
+            case_id = normalize_case_id(piece.strip("[]()"))
             if case_id:
                 ids.append(case_id)
     return ids
@@ -195,7 +198,7 @@ def apply_markers(directory, jobs):
             if not file_name.endswith(".py"):
                 continue
             path = os.path.join(root, file_name)
-            changed, _added, _already, per_label = update_file(
+            changed, per_label = update_file(
                 path, wanted, found, order, normalized,
             )
             if changed:
@@ -226,8 +229,6 @@ def update_file(path, wanted, found, order, normalized):
         lines = handle.readlines()
     newline = "\r\n" if any(line.endswith("\r\n") for line in lines) else "\n"
     inserts = []
-    added = 0
-    already = 0
     per_label = {label: [0, 0] for label, _marker in order}
 
     for index, line in enumerate(lines):
@@ -259,22 +260,20 @@ def update_file(path, wanted, found, order, normalized):
                 per_label[label][0] += 1
             else:
                 per_label[label][1] += 1
-        already += len(markers_needed) - len(missing)
         if missing:
             inserts.append((
                 index,
                 [f"{indent}@pytest.mark.{marker}{newline}" for marker in missing],
             ))
-            added += len(missing)
 
     if not inserts:
-        return False, 0, already, per_label
+        return False, per_label
 
     for index, new_lines in reversed(inserts):
         lines[index:index] = new_lines
     with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as handle:
         handle.writelines(lines)
-    return True, added, already, per_label
+    return True, per_label
 
 
 def remove_marker(directory, marker):

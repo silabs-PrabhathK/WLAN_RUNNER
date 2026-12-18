@@ -166,9 +166,6 @@ PYTEST_MARKERS_BY_PRODUCT = {
 
         # Main closed-env regression marker
         "regression": "NCP_REGRESSION_RUN",
-
-        # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "NCP_CUSTOM_RUN_413IFC3"
     },
     "SoC": {
         # Sanity suite marker
@@ -179,9 +176,6 @@ PYTEST_MARKERS_BY_PRODUCT = {
 
         # SoC new deployment cases
         "new_deployments": "SOC_NEW_DEPLOYMENTS",
-
-        # Custom marker for rerun (a timestamp is appended per run)
-        "custom": "SOC_CUSTOM_RUN_413IFC3"
     },
 }
 
@@ -1055,6 +1049,30 @@ REGRESSION_PLANS = {
                     "name": "dns_resolution",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_dns_resolution_sdk.py",
                 },
+                {
+                    "name": "dns_server",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_dns_server_sdk.py",
+                },
+                {
+                    "name": "mdns",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/mdns_and_sntp/test_mdns_sdk.py",
+                },
+                {
+                    "name": "mdns_ipv6",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/mdns_and_sntp/test_mdns_ipv6_sdk.py",
+                },
+                {
+                    "name": "ipv6",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ipv6/test_ipv6_sdk.py",
+                },
+                {
+                    "name": "wlan_csa",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/join_2_4ghz/test_wlan_csa_sdk.py",
+                },
+                {
+                    "name": "wlan_rejoin_2G",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/rejoin/test_wlan_rejoin_2G_sdk.py",
+                },
             ],
         },
     },
@@ -1132,6 +1150,34 @@ REGRESSION_PLANS = {
                 {
                     "name": "wlan_sta_lwip_optimized_timer",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/lwip/test_wlan_sta_lwip_optimized_timer_sdk.py",
+                },
+                {
+                    "name": "websocket",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/websocket/test_websocket_sdk.py",
+                },
+                {
+                    "name": "http_server",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_server_sdk.py",
+                },
+                {
+                    "name": "http_put",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_put_sdk.py",
+                },
+                {
+                    "name": "https_post",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_post_sdk.py",
+                },
+                {
+                    "name": "https_get",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_get_sdk.py",
+                },
+                {
+                    "name": "http_https_get_post",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_https_get_post_sdk.py",
+                },
+                {
+                    "name": "https_file_download",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_file_download_sdk.py",
                 },
             ],
         },
@@ -1267,83 +1313,6 @@ REGRESSION_PLANS = {
             ],
         },
     },
-    "10A": {
-        "regression": {
-            "label": "Regression (Closed Env)",
-            "marker": "regression",
-            "default_manifest": "manifest_917_soc_10A.yaml",
-            "plans": [
-                {
-                    "name": "wlan_powersave_traffic",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/powersave/test_wlan_powersave_traffic_sdk.py",
-                },
-                {
-                    "name": "mdns_ipv6",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/mdns_and_sntp/test_mdns_ipv6_sdk.py",
-                },
-                {
-                    "name": "mdns",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/mdns_and_sntp/test_mdns_sdk.py",
-                },
-                {
-                    "name": "wlan_data_rates",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/tcp_udp/test_wlan_data_rates_sdk.py",
-                },
-                {
-                    "name": "https_file_download",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_file_download_sdk.py",
-                },
-                {
-                    "name": "dns_server",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_dns_server_sdk.py",
-                },
-                {
-                    "name": "wlan_csa",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/join_2_4ghz/test_wlan_csa_sdk.py",
-                },
-                {
-                    "name": "websocket",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/websocket/test_websocket_sdk.py",
-                },
-                {
-                    "name": "wlan_rejoin_2G",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/rejoin/test_wlan_rejoin_2G_sdk.py",
-                },
-                {
-                    "name": "ipv6",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/ipv6/test_ipv6_sdk.py",
-                },
-                {
-                    "name": "dtls_functionality",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dtls/test_dtls_functionality_sdk.py",
-                },
-                {
-                    "name": "wlan_max_psp_functionality",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/powersave/test_wlan_max_psp_functionality_sdk.py",
-                },
-                {
-                    "name": "http_server",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_server_sdk.py",
-                },
-                {
-                    "name": "http_put",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_put_sdk.py",
-                },
-                {
-                    "name": "https_post",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_post_sdk.py",
-                },
-                {
-                    "name": "https_get",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_https_get_sdk.py",
-                },
-                {
-                    "name": "http_https_get_post",
-                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/http_https/test_http_https_get_post_sdk.py",
-                },
-            ],
-        },
-    },
     "10C": {
         "regression": {
             "label": "Regression (Closed Env)",
@@ -1426,6 +1395,22 @@ REGRESSION_PLANS = {
                     "name": "ip_conflict",
                     "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dhcp_and_dns/test_ip_conflict_sdk.py",
                 },
+                {
+                    "name": "dtls_functionality",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/dtls/test_dtls_functionality_sdk.py",
+                },
+                {
+                    "name": "wlan_powersave_traffic",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/powersave/test_wlan_powersave_traffic_sdk.py",
+                },
+                {
+                    "name": "wlan_max_psp_functionality",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/powersave/test_wlan_max_psp_functionality_sdk.py",
+                },
+                {
+                    "name": "wlan_data_rates",
+                    "path": "example_test_package/sqa_test_suites_wifi_sdk_3/wlan_standalone/functional/tcp_udp/test_wlan_data_rates_sdk.py",
+                },
             ],
         },
     },
@@ -1481,8 +1466,12 @@ ARTIFACTORY_CONFIG = {
     "sdk_build_num":
         "221760099",
 
-    "artifactory_url":
-        "https://artifactory.silabs.net/artifactory/iotwifi-sqa-reports/917/26Q4/WC_4_2_0_CF/4346A_NCP_LLVM_LTO/",
+    "artifactory_url": {
+        "NCP":
+            "https://artifactory.silabs.net/artifactory/iotwifi-sqa-reports/917/26Q4/WC_4_2_0_CF/4346A_NCP_LLVM_LTO/",
+        "SoC":
+            "https://artifactory.silabs.net/artifactory/iotwifi-sqa-reports/917/26Q4/WC_4_2_0_CF/4338A_SOC_LLVM_LTO/",
+    },
 }
 
 BUILD_CONFIG = {
@@ -1647,13 +1636,23 @@ HARNESS_PRECONDITIONS = {
                             "1234",
 
         "devices.switched_ap.interfaces.pdu_switch.outlet":
-                            "2",
+            2,
 
         # Sniffer
         "devices.airpcap.interfaces.local_shell.remote":
             "10.207.18.50",
 
         "devices.airpcap.interfaces.live_capture.host_address":
+            "10.207.18.50",
+
+        "devices.airpcap.interfaces.capture.interface":
+            "wlp0s20f3",
+
+        "devices.airpcap.interfaces.live_capture.interface":
+            "wlp0s20f3",
+
+        # Wreck
+        "constants.wreck_host_name.value":
             "10.207.18.50",
 
         # Raspberry Pi
@@ -1724,13 +1723,23 @@ HARNESS_PRECONDITIONS = {
                             "1234",
 
         "devices.switched_ap.interfaces.pdu_switch.outlet":
-                            "4",
+            4,
 
         # Sniffer
         "devices.airpcap.interfaces.local_shell.remote":
             "10.207.18.73",
 
         "devices.airpcap.interfaces.live_capture.host_address":
+            "10.207.18.73",
+
+        "devices.airpcap.interfaces.capture.interface":
+            "wlo1",
+
+        "devices.airpcap.interfaces.live_capture.interface":
+            "wlo1",
+
+        # Wreck
+        "constants.wreck_host_name.value":
             "10.207.18.73",
 
         # Raspberry Pi
@@ -2046,6 +2055,25 @@ HARNESS_PRECONDITIONS = {
         "devices.switched_ap.interfaces.pdu_switch.outlet":
             1,
 
+        "devices.switched_ap1.interfaces.pdu_switch.hostname":
+            "10.207.18.22",
+
+        "devices.switched_ap1.interfaces.pdu_switch.outlet":
+            8,
+
+        "devices.switched_ap2.interfaces.pdu_switch.hostname":
+            "10.207.18.22",
+
+        "devices.switched_ap2.interfaces.pdu_switch.outlet":
+            5,
+
+        # Secondary Raspi / Static Radius
+        "devices.secondary_raspi_ble_client.interfaces.docker_host.ip_address":
+            "10.207.23.98",
+
+        "devices.static_radius_server.interfaces.ssh_shell.remote":
+            "192.168.50.210",
+
     },
 
     "10C": {
@@ -2116,6 +2144,25 @@ HARNESS_PRECONDITIONS = {
 
         "devices.switched_ap.interfaces.pdu_switch.outlet":
             3,
+
+        "devices.switched_ap1.interfaces.pdu_switch.hostname":
+            "192.168.18.28",
+
+        "devices.switched_ap1.interfaces.pdu_switch.outlet":
+            3,
+
+        "devices.switched_ap2.interfaces.pdu_switch.hostname":
+            "192.168.18.28",
+
+        "devices.switched_ap2.interfaces.pdu_switch.outlet":
+            2,
+
+        # Secondary Raspi / Static Radius
+        "devices.secondary_raspi_ble_client.interfaces.docker_host.ip_address":
+            "10.207.23.119",
+
+        "devices.static_radius_server.interfaces.ssh_shell.remote":
+            "192.168.50.145",
 
     }
 }

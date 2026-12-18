@@ -1,6 +1,6 @@
 """Helpers shared by the NCP and SoC preparation scripts.
 
-harness_updater.py, manifest_updater.py, soc_manifest_updater.py and
+harness_updater.py, ncp_manifest_updater.py, soc_manifest_updater.py and
 soc_secure.py all start the same way:
 
     python <script> <milestone> <workspace> <product> [<setup>]

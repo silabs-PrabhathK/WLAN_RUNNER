@@ -3,7 +3,7 @@
 Created by: Prabhath Kattupalli
 Last updated: 18-Dec-2026
 
-WLAN Runner prepares a WLAN 917 milestone and runs Connectivity, Sanity, Regression or a Custom run from one script, for NCP and SoC setups. The same folder can be copied to another PC. Lab targets stay in `sanity_config.py`. Secrets stay in `wlan_runner.local.env` on that PC.
+WLAN Runner prepares a WLAN 917 milestone and runs Connectivity, Sanity, Regression or a Custom run from one script, for NCP and SoC setups. The same folder can be copied to another PC. Lab targets stay in `runner_config.py`. Secrets stay in `wlan_runner.local.env` on that PC.
 
 ## Start
 
@@ -20,7 +20,7 @@ python wlan_runner.py
 1. Pick an existing milestone, or clone a new one. New folder names use letters, numbers, dots, underscores and hyphens.
 2. For an existing `utf_wifi` folder, choose whether to run `git pull`. The folder is left unchanged when you decline.
 3. Pick **Connectivity**, **Sanity**, **Regression** or **Custom run**.
-4. Pick the product (NCP or SoC) and the setup. Setups, targets, markers and plans come from `sanity_config.py`.
+4. Pick the product (NCP or SoC) and the setup. Setups, targets, markers and plans come from `runner_config.py`.
 
 Regression then offers the categories of that setup. Run every plan of a category, every category, or enter plan numbers such as `1,3,5-7`. Custom run asks for pasted case ids, stamps a temporary marker on those cases, runs them and removes the marker again.
 
@@ -48,7 +48,7 @@ Output\          created by the script, take what you need from here:
                      secure_files\  secure_*.rps firmware and test agents (SoC)
 ```
 
-`Resources` is never written to by the script, so it stays as clean as you left it. The firmware names that are expected come from `BUILD_CONFIG` (NCP) and `SOC_BUILD_CONFIG` (SoC) in `sanity_config.py`. Missing files are listed per product: when you select a product and setup, only that product's warnings are shown (NCP: firmware, tests folder, `.hex` test agents. SoC: firmware, tests folder, test agents, and also the secure script, Commander and the signing keys of that setup). The startup check shows only the settings shared by both products (mail, Artifactory, Vault, plans).
+`Resources` is never written to by the script, so it stays as clean as you left it. The firmware names that are expected come from `BUILD_CONFIG` (NCP) and `SOC_BUILD_CONFIG` (SoC) in `runner_config.py`. Missing files are listed per product: when you select a product and setup, only that product's warnings are shown (NCP: firmware, tests folder, `.hex` test agents. SoC: firmware, tests folder, test agents, and also the secure script, Commander and the signing keys of that setup). The startup check shows only the settings shared by both products (mail, Artifactory, Vault, plans).
 
 ## Preparing a setup
 
@@ -57,7 +57,7 @@ Before a run the script prepares the milestone in this order:
 1. **SoC only: secure files** (`soc_secure.py`). The secure script in `SoC_Secure` is read. The firmware and test agents from `Resources\SoC` are signed with the keys in `SoC_Secure\keys` for the chosen setup and written to `Output\<milestone>\SoC_<setup>\secure_files` as `secure_<name>_<id>.rps`. Commander output is printed with secrets hidden. Newer Commander versions (1.25) refuse to sign the SiWG917 firmware, so the one in `SoC_Secure\Simplicity Commander` is used (override with `SOC_COMMANDER_FOLDER`).
 2. **Harness** (`harness_updater.py`). The source is the harness you placed in `Resources\<product>` (the expected harness of the setup), else the previous milestone harness (M101 uses M100), else the newest one this script exported to `Output` for that setup. If none of these exists the harness step stops. Keys that are new in the milestone default harness are added, then `HARNESS_PRECONDITIONS` are applied, and the config wins. The result is written to the milestone and copied to `Output`. `HARNESS_SKIP_KEYS` lists keys that must not be added for a setup.
 3. **Manifest**
-   - NCP (`manifest_updater.py`): the default manifest gets the firmware and the `default` test agents. It writes the standard, `_paho` and `_without_fw` manifests.
+   - NCP (`ncp_manifest_updater.py`): the default manifest gets the firmware and the `default` test agents. It writes the standard, `_paho` and `_without_fw` manifests.
    - SoC (`soc_manifest_updater.py`): the default manifest gets the secure firmware and the `mem_config_3` test agents (the newest file wins when several fit, so changing names are fine). It writes `manifest_917_soc_<setup>.yaml`, `_PAHO`, `_MEM2` and `manifest_917_soc_secure_<setup>.yaml`. In the secure manifest the firmware and test agent that the test loads (`&secure_firmware_file_anchor`, `&secure_test_agent_file_anchor`) use the generated names, for example `secure_SiWG917-B.2.17.6.0.0.83_845.rps` and `secure_aws_mem_config_3_4k_brd4338a_test_agent_si91x_845.rps`. **Expected manifests:** a file with one of those names in `Resources\SoC` (for example `manifest_917_soc_SoC_Veriwave.yaml`) is used as written instead of being built from the default, and only its firmware name is changed to the current secure firmware. The test agent names inside it must match the names your secure script creates. Names that are not in `Resources\SoC` are built as described above.
 4. Firmware (the secure firmware for SoC) and the tests folder are copied into the milestone, then settings, the test agent CLI and the rerun preconditions are applied.
 
@@ -73,7 +73,7 @@ A setup in `EXECUTION_CONFIG` can list `"extra_harnesses"` (file names). They ar
 
 ## Markers
 
-Each product has its own markers (`NCP_SANITY_RUN`, `SOC_REGRESSION_RUN`, ...). `MARKER_CASES` in `marker_cases.py` lists the case ids per marker key (`sanity`, `regression`, `new_deployments`). The key is the same one used in `PYTEST_MARKERS_BY_PRODUCT` in `sanity_config.py`, which gives the marker name (`new_deployments` becomes `SOC_NEW_DEPLOYMENTS`). A fresh clone is stamped with every list. Before a Regression run the runner also offers to update the marker of the plans you chose (`regression` for the regression category, `new_deployments` for the SoC_Veriwave category), so a list that was changed is stamped again. Add a new case list under a new key and add the same key to `PYTEST_MARKERS_BY_PRODUCT`.
+Each product has its own markers (`NCP_SANITY_RUN`, `SOC_REGRESSION_RUN`, ...). `MARKER_CASES` in `marker_cases.py` lists the case ids per marker key (`sanity`, `regression`, `new_deployments`). The key is the same one used in `PYTEST_MARKERS_BY_PRODUCT` in `runner_config.py`, which gives the marker name (`new_deployments` becomes `SOC_NEW_DEPLOYMENTS`). A fresh clone is stamped with every list. Before a Regression run the runner also offers to update the marker of the plans you chose (`regression` for the regression category, `new_deployments` for the SoC_Veriwave category), so a list that was changed is stamped again. Add a new case list under a new key and add the same key to `PYTEST_MARKERS_BY_PRODUCT`.
 
 ## Launch, rerun and results
 
@@ -94,9 +94,9 @@ Mail is sent through Outlook on Windows. If Outlook is not available the reports
 
 ## Change a setup or a build
 
-Edit `sanity_config.py` for lab data: targets, harness values, firmware names, markers, manifests, plans and mail recipients. Keep `BUILD_DETAILS["firmware"]` and the latest firmware name the same.
+Edit `runner_config.py` for lab data: targets, harness values, firmware names, markers, manifests, plans and mail recipients. Keep `BUILD_DETAILS["firmware"]` and the latest firmware name the same.
 
-Artifactory username and password and the Vault token do not belong in `sanity_config.py`. Copy `wlan_runner.local.env.example` to `wlan_runner.local.env` and fill them in. Environment variables with the same names are also accepted. That file is git-ignored.
+Artifactory username and password and the Vault token do not belong in `runner_config.py`. Copy `wlan_runner.local.env.example` to `wlan_runner.local.env` and fill them in. Environment variables with the same names are also accepted. That file is git-ignored.
 
 The optional Pi reboot uses the setup target unless that setup sets `pi_ip`. The login is `pi` / `raspberry` unless the setup sets `pi_user` and `pi_password`, or this PC sets `RASPI_USERNAME` and `RASPI_PASSWORD`.
 

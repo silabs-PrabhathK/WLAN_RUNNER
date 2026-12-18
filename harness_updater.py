@@ -3,7 +3,7 @@
 Usage: python harness_updater.py <milestone> <workspace> <NCP|SoC> [<setup>]
 
 Both products work the same way. Only the default harness name differs
-(PRODUCT_DEFAULT_FILES in sanity_config.py) and the Resources folder:
+(PRODUCT_DEFAULT_FILES in runner_config.py) and the Resources folder:
 
   default harness : <milestone>\\utf_wifi\\config\\harnesses\\<default harness>
   source harness  : the harness you placed in Resources\\<product> (the
@@ -12,7 +12,7 @@ Both products work the same way. Only the default harness name differs
                     this script exported to Output for the setup, else (new
                     setup) the default harness itself
   result          : keys the default has and the source lacks are added, the
-                    preconditions from sanity_config.py are applied (they win),
+                    preconditions from runner_config.py are applied (they win),
                     and the file is written to the milestone and copied to
                     Output\\<milestone>\\<product>_<setup>\\harness.
 """
@@ -36,7 +36,7 @@ from product_common import (
     resources_folder,
     write_text,
 )
-from sanity_config import EXECUTION_CONFIG, HARNESS_PRECONDITIONS, HARNESS_SKIP_KEYS, PRODUCT_DEFAULT_FILES
+from runner_config import EXECUTION_CONFIG, HARNESS_PRECONDITIONS, HARNESS_SKIP_KEYS, PRODUCT_DEFAULT_FILES
 
 
 class YAMLNull:
@@ -592,7 +592,7 @@ def _replace_line_value(line, new_value):
 
 def resolve_override_path(paths, configured):
 
-    """Point a sanity_config path at the harness key it should override."""
+    """Point a runner_config path at the harness key it should override."""
 
     path_set = set(paths)
     if configured in path_set:
@@ -684,7 +684,7 @@ def _insert_new_override(lines, path, value):
 
 def apply_preconditions_to_text(text, setup):
 
-    """Apply sanity_config preconditions. Those values win."""
+    """Apply runner_config preconditions. Those values win."""
 
     updates = HARNESS_PRECONDITIONS.get(setup, {})
     if not updates:
@@ -773,7 +773,7 @@ def create_setup_harness(milestone, setup, product="NCP", workspace=None, harnes
     print("====================================")
 
     if "need_to_update" in harness_name.lower():
-        print(f"\n{setup} has no real harness file name in sanity_config.py.")
+        print(f"\n{setup} has no real harness file name in runner_config.py.")
         return False
 
     current_folder = milestone_folder(workspace, milestone, "config", "harnesses")
@@ -828,7 +828,7 @@ def create_setup_harness(milestone, setup, product="NCP", workspace=None, harnes
         missing_keys_added = 0
 
     if setup not in HARNESS_PRECONDITIONS:
-        print(f"{setup} has no preconditions in sanity_config.py.")
+        print(f"{setup} has no preconditions in runner_config.py.")
     output_text, override_count = apply_preconditions_to_text(
         output_text,
         setup,

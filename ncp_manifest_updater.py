@@ -1,6 +1,6 @@
 """Create the NCP manifests inside a milestone.
 
-Usage: python manifest_updater.py <milestone> <workspace> NCP
+Usage: python ncp_manifest_updater.py <milestone> <workspace> NCP
 
 The default manifest of the milestone gets the firmware and the "default" test
 agents of Resources\\NCP. Three files are written:
@@ -35,7 +35,7 @@ from product_common import (
     resources_folder,
     write_text,
 )
-from sanity_config import BUILD_CONFIG, MANIFEST_FILES
+from runner_config import BUILD_CONFIG, MANIFEST_FILES
 
 REGRESSION_ROOT = DEFAULT_WORKSPACE
 RESOURCES_FOLDER = resources_folder("NCP")

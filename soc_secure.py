@@ -41,7 +41,7 @@ from product_common import (
     output_folder,
     resources_folder,
 )
-from sanity_config import SOC_SECURE, file_stem, firmware_names
+from runner_config import SOC_SECURE, file_stem, firmware_names
 
 RESOURCES_FOLDER = resources_folder("SoC")
 KEYS_FOLDER = os.path.join(SOC_SECURE_ROOT, "keys")
