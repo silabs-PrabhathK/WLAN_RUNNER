@@ -187,31 +187,28 @@ def with_write_firmware(text, options, files):
     return WRITE_FIRMWARE.sub(rf"\g<1>'{found}'", text, count=1), found
 
 
-def update_secure_text(text, secure_id, files):
+def update_secure_text(text, secure_id, files=None):
     """Default secure manifest -> setup secure manifest. Returns (text, notes).
 
-    The secure_* anchors (the files the test loads) get the names of the secure
-    files soc_secure.py created, secure_<name>_<id>.rps, like the standard
-    manifest. The original anchors keep the plain firmware and test agent names."""
+    Secure OTAF encrypts the plain firmware and plain test agent at runtime
+    using the `encrypted_1` prefix, so all four anchors use `encrypted_1_<plain>`.
+    The plain files from Resources\\SoC are copied into the manifest folder."""
+    del files
     notes = []
     latest = firmware_names("SoC")[0]
     agent = pick_file(plain_files(), AWS_AGENT)
-    secure_agent = pick_file(files, AWS_AGENT)
     if latest:
-        secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
-        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_latest}'", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
-        notes.append(f"Firmware -> {secure_latest} (original {latest})")
-    if secure_agent:
-        text = re.sub(r"(&secure_test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_agent}'", text)
-        notes.append(f"Test agent -> {secure_agent}")
-    else:
-        notes.append("WARNING secure test agent keeps the default (no secure aws mem_config_3 file)")
+        encrypted_latest = f"encrypted_1_{latest}"
+        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
+        notes.append(f"Firmware -> {encrypted_latest}")
     if agent:
-        text = re.sub(r"(&test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{agent}'", text)
-        notes.append(f"Original test agent -> {agent}")
+        encrypted_agent = f"encrypted_1_{agent}"
+        text = re.sub(r"(&secure_test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_agent}'", text)
+        text = re.sub(r"(&test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_agent}'", text)
+        notes.append(f"Test agent -> {encrypted_agent}")
     else:
-        notes.append("WARNING original test agent keeps the default (aws mem_config_3 file is not in Resources\\SoC)")
+        notes.append("WARNING test agent keeps the default (aws mem_config_3 file is not in Resources\\SoC)")
     text, count = re.subn(
         r"\b((?:m4_)?(?:ota_key|ta_private_key|m4_private_key))_1(\.(?:txt|pem))",
         rf"\g<1>_{secure_id}\g<2>",
@@ -256,10 +253,11 @@ def refresh_firmware(text, secure_id):
         return text, notes
     secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
     if "&secure_firmware_file_anchor" in text:
-        # secure manifest: secure anchor = secure file, original anchor = plain file
-        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{secure_latest}'", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
-        notes.append(f"Firmware -> {secure_latest} (original {latest})")
+        # secure manifest: all firmware anchors use encrypted_1_<plain firmware>
+        encrypted_latest = f"encrypted_1_{latest}"
+        text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
+        notes.append(f"Firmware -> {encrypted_latest}")
     elif FIRMWARE_ANCHOR.search(text):
         text = FIRMWARE_ANCHOR.sub(rf"\g<1>'{secure_latest}'", text, count=1)
         notes.append(f"Firmware -> {secure_latest}")

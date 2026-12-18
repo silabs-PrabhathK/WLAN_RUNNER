@@ -2750,9 +2750,11 @@ def custom_test():
     if not case_ids:
         say("  No case ids were found in the pasted text.", "yellow", log=True)
         return
+    manifest = select_manifest()
     marker = new_custom_marker()
     section("Custom run")
     say(f"  {product}  {setup}  {EXECUTION_CONFIG[setup]['target_ip']}")
+    say(f"  Manifest: {manifest}", "cyan")
     say(f"  Marker: {marker}", "cyan")
     say(f"  Path: {SANITY_CONFIG['path']}", "dim")
     if not confirm("Add this marker and run these cases?"):
@@ -2781,7 +2783,7 @@ def custom_test():
             "path": SANITY_CONFIG["path"],
             "marker": marker,
             "extra_args": SANITY_CONFIG.get("extra_args"),
-            "manifest": sanity_manifest(),
+            "manifest": manifest,
         })
         execute_plans([plan])
     finally:
