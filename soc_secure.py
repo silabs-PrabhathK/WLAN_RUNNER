@@ -147,24 +147,62 @@ def parse_script(text):
     return blocks
 
 
+def resource_test_agents():
+    """All plain test-agent .rps files in Resources\\SoC (excluding SiWG917 firmware)."""
+    if not os.path.isdir(RESOURCES_FOLDER):
+        return []
+    fw_names = {name.lower() for name in firmware_names("SoC") if name}
+    found = []
+    for name in sorted(os.listdir(RESOURCES_FOLDER)):
+        lower = name.lower()
+        if not lower.endswith(".rps"):
+            continue
+        if lower.startswith(("siwg917", "secure_", "encrypted_")) or lower in fw_names:
+            continue
+        found.append(name)
+    return found
+
+
 def build_jobs(script_jobs, secure_id):
-    """Firmware jobs (latest, old) first, then the test agents of the block."""
-    template = None
-    agents = []
+    """Firmware jobs (latest, old) first, then every test agent in Resources\\SoC.
+
+    The secure script provides the per-setup signing templates (ta_private_key for
+    SiWG917 firmware, m4_private_key for test agents). Test agent filenames change
+    every build, so every plain test-agent .rps in Resources\\SoC is signed into
+    secure_<stem>_<id>.rps instead of requiring the old hardcoded names."""
+    fw_template = None
+    agent_template = None
+    fallback_agents = []
     seen = set()
     for job in script_jobs:
         if os.path.basename(job["app"]).lower().startswith("siwg917"):
-            template = template or job
+            fw_template = fw_template or job
             continue
+        agent_template = agent_template or job
         if job["out"].lower() in seen:
             continue
         seen.add(job["out"].lower())
-        agents.append(dict(job, kind="test agent"))
+        fallback_agents.append(dict(job, kind="test agent"))
+
     firmware = []
-    if template:
+    if fw_template:
         for name, kind in zip(firmware_names("SoC"), ("latest firmware", "old firmware")):
             if name:
-                firmware.append(dict(template, app=name, out=f"secure_{file_stem(name)}_{secure_id}.rps", kind=kind))
+                firmware.append(dict(fw_template, app=name, out=f"secure_{file_stem(name)}_{secure_id}.rps", kind=kind))
+
+    discovered = resource_test_agents()
+    if agent_template and discovered:
+        agents = [
+            dict(
+                agent_template,
+                app=name,
+                out=f"secure_{file_stem(name)}_{secure_id}.rps",
+                kind="test agent",
+            )
+            for name in discovered
+        ]
+    else:
+        agents = fallback_agents
     return firmware + agents
 
 
