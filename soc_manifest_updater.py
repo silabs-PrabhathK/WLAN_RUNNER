@@ -200,13 +200,13 @@ def update_secure_text(text, secure_id, files=None):
     if latest:
         encrypted_latest = f"encrypted_1_{latest}"
         text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
-        notes.append(f"Firmware -> {encrypted_latest}")
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
+        notes.append(f"Firmware -> {encrypted_latest} (original {latest})")
     if agent:
         encrypted_agent = f"encrypted_1_{agent}"
         text = re.sub(r"(&secure_test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_agent}'", text)
-        text = re.sub(r"(&test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_agent}'", text)
-        notes.append(f"Test agent -> {encrypted_agent}")
+        text = re.sub(r"(&test_agent_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{agent}'", text)
+        notes.append(f"Test agent -> {encrypted_agent} (original {agent})")
     else:
         notes.append("WARNING test agent keeps the default (aws mem_config_3 file is not in Resources\\SoC)")
     text, count = re.subn(
@@ -253,11 +253,11 @@ def refresh_firmware(text, secure_id):
         return text, notes
     secure_latest = f"secure_{file_stem(latest)}_{secure_id}.rps"
     if "&secure_firmware_file_anchor" in text:
-        # secure manifest: all firmware anchors use encrypted_1_<plain firmware>
+        # secure manifest: secure anchor = encrypted_1_<plain>, original anchor = <plain>
         encrypted_latest = f"encrypted_1_{latest}"
         text = re.sub(r"(&secure_firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
-        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{encrypted_latest}'", text)
-        notes.append(f"Firmware -> {encrypted_latest}")
+        text = re.sub(r"(&firmware_file_anchor\s+)(?:['\"][^'\"]*['\"]|\S+)", rf"\g<1>'{latest}'", text)
+        notes.append(f"Firmware -> {encrypted_latest} (original {latest})")
     elif FIRMWARE_ANCHOR.search(text):
         text = FIRMWARE_ANCHOR.sub(rf"\g<1>'{secure_latest}'", text, count=1)
         notes.append(f"Firmware -> {secure_latest}")
